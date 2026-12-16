@@ -7363,8 +7363,8 @@ var require_dist = __commonJS({
 
 // src/index.ts
 import { homedir, hostname } from "node:os";
-import { readFile as readFile8, readdir as readdir3 } from "node:fs/promises";
-import { join as join8 } from "node:path";
+import { readFile as readFile9, readdir as readdir3 } from "node:fs/promises";
+import { join as join9 } from "node:path";
 
 // packages/core/src/version.ts
 var ENGINE_VERSION = "0.1.0";
@@ -9520,15 +9520,16 @@ function legacySnapshotFilePath(repoDir, snapshotId, rootId, relativePath) {
 }
 async function readLegacyBlob(repoDir, hash) {
   const bytes = await readFile7(repoBlobPath(repoDir, hash));
-  if (sha256(bytes) !== hash) throw new Error(`Blob hash mismatch: ${hash}`);
+  if (sha256(bytes) !== hash) throw new Error(`\u5FEB\u7167\u6570\u636E\u6821\u9A8C\u5931\u8D25\uFF1A${hash}`);
   return bytes;
 }
 function createSnapshotBlobSource(repoDir, manifest) {
   const candidates = /* @__PURE__ */ new Map();
   for (const file of collectManifestFiles(manifest)) {
-    const paths = [repoFilePath(repoDir, file.rootId, file.relativePath)];
+    const label = `${file.rootId}/${file.relativePath}`;
+    const paths = [{ path: repoFilePath(repoDir, file.rootId, file.relativePath), label }];
     const legacy = legacySnapshotFilePath(repoDir, manifest.snapshotId, file.rootId, file.relativePath);
-    if (legacy !== void 0) paths.push(legacy);
+    if (legacy !== void 0) paths.push({ path: legacy, label });
     const list = candidates.get(file.hash);
     if (list === void 0) candidates.set(file.hash, paths);
     else list.push(...paths);
@@ -9536,15 +9537,15 @@ function createSnapshotBlobSource(repoDir, manifest) {
   return {
     async read(hash) {
       assertHash(hash);
-      for (const path of candidates.get(hash) ?? []) {
+      for (const candidate of candidates.get(hash) ?? []) {
         let bytes;
         try {
-          bytes = await readFile7(path);
+          bytes = await readFile7(candidate.path);
         } catch (error) {
           if (isErrno(error, "ENOENT")) continue;
           throw error;
         }
-        if (sha256(bytes) !== hash) throw new Error(`Snapshot file hash mismatch: ${path}`);
+        if (sha256(bytes) !== hash) throw new Error(`\u5FEB\u7167\u6587\u4EF6\u6821\u9A8C\u5931\u8D25\uFF1A${candidate.label}\uFF08\u53EF\u80FD\u88AB\u4FEE\u6539\u6216\u6362\u884C\u8F6C\u6362\uFF09`);
         return bytes;
       }
       return readLegacyBlob(repoDir, hash);
@@ -9598,8 +9599,8 @@ async function writeSnapshot(repoDir, manifest, blobs) {
 // packages/core/src/git-sync.ts
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir as mkdir5, stat as stat5 } from "node:fs/promises";
-import { resolve as resolve6 } from "node:path";
+import { mkdir as mkdir5, readFile as readFile8, stat as stat5, writeFile as writeFile2 } from "node:fs/promises";
+import { join as join7, resolve as resolve6 } from "node:path";
 import { promisify } from "node:util";
 var execFileAsync = promisify(execFile);
 var GIT_TIMEOUT_MS = 15 * 6e4;
@@ -9665,7 +9666,7 @@ function gitEnv(sshKeyPath) {
 }
 async function runGit(repoPath, args, sshKeyPath) {
   try {
-    const result = await execFileAsync("git", ["-C", repoPath, ...args], {
+    const result = await execFileAsync("git", ["-C", repoPath, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", ...args], {
       timeout: GIT_TIMEOUT_MS,
       windowsHide: true,
       maxBuffer: 8 * 1024 * 1024,
@@ -9781,6 +9782,7 @@ async function getGitSyncStatus(config) {
   return { ok: true, repoPath, hasGit, remoteUrl, branch, currentBranch, dirty, ahead, behind, lastCommit };
 }
 async function commitLocalSnapshot(repoPath, envKey) {
+  await ensureByteExactAttributes(repoPath);
   await checkedGit(repoPath, ["add", "-A"], "git add", envKey);
   const staged = await runGit(repoPath, ["diff", "--cached", "--quiet"], envKey);
   if (staged.exitCode === 0) return false;
@@ -9791,6 +9793,20 @@ async function commitLocalSnapshot(repoPath, envKey) {
     envKey
   );
   return true;
+}
+async function ensureByteExactAttributes(repoPath) {
+  const attributesPath = join7(repoPath, ".gitattributes");
+  let current;
+  try {
+    current = await readFile8(attributesPath, "utf8");
+  } catch {
+    current = void 0;
+  }
+  if (current !== void 0 && /(^|\n)\s*\*\s+-text\s*(\n|$)/.test(current)) return;
+  const next = current === void 0 ? "* -text\n" : `${current.replace(/\s*$/, "")}
+* -text
+`;
+  await writeFile2(attributesPath, next, "utf8");
 }
 function isPushRejected(result) {
   return /(non-fast-forward|fetch first|\[rejected\]|Updates were rejected|stale info)/i.test(`${result.stdout}
@@ -9888,6 +9904,7 @@ async function pullSnapshotFromGit(config) {
   } else {
     mergeOutput = await checkedGit(repoPath, ["checkout", "-B", branch, remoteRef], "git checkout", envKey);
   }
+  await checkedGit(repoPath, ["checkout-index", "-a", "-f"], "git checkout-index", envKey);
   return {
     ok: true,
     action: "pull",
@@ -9902,7 +9919,7 @@ ${mergeOutput}`.trim()
 // packages/core/src/install.ts
 import { execFile as execFile2 } from "node:child_process";
 import { access } from "node:fs/promises";
-import { dirname as dirname5, join as join7 } from "node:path";
+import { dirname as dirname5, join as join8 } from "node:path";
 import { promisify as promisify2 } from "node:util";
 var execFileAsync2 = promisify2(execFile2);
 async function exists(path) {
@@ -9918,16 +9935,16 @@ function candidateRunners() {
   const nodeName = process.platform === "win32" ? "node.exe" : "node";
   const resourcesPath = process.resourcesPath;
   if (typeof resourcesPath === "string" && resourcesPath.length > 0) {
-    const deps = join7(resourcesPath, "runtime", "primary-runtime", "dependencies");
+    const deps = join8(resourcesPath, "runtime", "primary-runtime", "dependencies");
     candidates.push({
-      node: join7(deps, "node", "bin", nodeName),
-      pnpmCjs: join7(deps, "pnpm", "bin", "pnpm.cjs")
+      node: join8(deps, "node", "bin", nodeName),
+      pnpmCjs: join8(deps, "pnpm", "bin", "pnpm.cjs")
     });
   }
   const execDir = dirname5(process.execPath);
   candidates.push({
     node: process.execPath,
-    pnpmCjs: join7(execDir, "..", "..", "pnpm", "bin", "pnpm.cjs")
+    pnpmCjs: join8(execDir, "..", "..", "pnpm", "bin", "pnpm.cjs")
   });
   return candidates;
 }
@@ -10019,16 +10036,16 @@ function resolveConfig(raw) {
     const expanded = nonEmpty(value);
     if (expanded === void 0) return void 0;
     if (expanded === "~") return home;
-    if (expanded.startsWith("~/") || expanded.startsWith("~\\")) return join8(home, expanded.slice(2));
+    if (expanded.startsWith("~/") || expanded.startsWith("~\\")) return join9(home, expanded.slice(2));
     return expanded;
   };
-  const dshHome = expandHomePath(raw.dshHome) ?? expandHomePath(process.env.DSH_HOME) ?? join8(home, ".dsh");
+  const dshHome = expandHomePath(raw.dshHome) ?? expandHomePath(process.env.DSH_HOME) ?? join9(home, ".dsh");
   const requestedProfileName = nonEmpty(raw.profileName) ?? nonEmpty(process.env.DSH_PROFILE) ?? "desktop";
   const profileName = normalizeProfileName(requestedProfileName);
   if (profileName === void 0) throw new Error(`Invalid profile name: ${requestedProfileName}`);
-  const profileRoot = join8(dshHome, "profiles", profileName);
-  const agentsHome = expandHomePath(process.env.DSH_AGENTS_HOME) ?? join8(home, ".agents");
-  const stateDir = expandHomePath(raw.stateDir) ?? join8(dshHome, "state", "dsh-config-sync");
+  const profileRoot = join9(dshHome, "profiles", profileName);
+  const agentsHome = expandHomePath(process.env.DSH_AGENTS_HOME) ?? join9(home, ".agents");
+  const stateDir = expandHomePath(raw.stateDir) ?? join9(dshHome, "state", "dsh-config-sync");
   return {
     repoPath: expandHomePath(raw.repoPath) ?? "",
     profileName,
@@ -10120,7 +10137,7 @@ var ConfigSyncService = class {
     let plugins = [];
     let localPlugins = [];
     try {
-      const packageJson = JSON.parse(await readFile8(join8(config.profileRoot, "package.json"), "utf8"));
+      const packageJson = JSON.parse(await readFile9(join9(config.profileRoot, "package.json"), "utf8"));
       const dependencies = packageJson.dependencies;
       if (dependencies !== null && typeof dependencies === "object" && !Array.isArray(dependencies)) {
         plugins = Object.keys(dependencies).sort();
@@ -10135,7 +10152,7 @@ var ConfigSyncService = class {
     } catch {
     }
     try {
-      const entries = await readdir3(join8(config.dshHome, "storages"), { withFileTypes: true });
+      const entries = await readdir3(join9(config.dshHome, "storages"), { withFileTypes: true });
       for (const entry of entries) {
         if (entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith(".")) {
           pluginData.push(`storages/${entry.name}`);

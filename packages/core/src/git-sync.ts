@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, stat } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
@@ -122,7 +122,7 @@ function gitEnv(sshKeyPath?: string): NodeJS.ProcessEnv {
 
 async function runGit(repoPath: string, args: readonly string[], sshKeyPath?: string): Promise<GitCommandResult> {
   try {
-    const result = await execFileAsync('git', ['-C', repoPath, ...args], {
+    const result = await execFileAsync('git', ['-C', repoPath, '-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', ...args], {
       timeout: GIT_TIMEOUT_MS,
       windowsHide: true,
       maxBuffer: 8 * 1024 * 1024,
@@ -247,6 +247,7 @@ export async function getGitSyncStatus(config: GitSyncConfig): Promise<GitSyncSt
 }
 
 async function commitLocalSnapshot(repoPath: string, envKey: string): Promise<boolean> {
+  await ensureByteExactAttributes(repoPath)
   await checkedGit(repoPath, ['add', '-A'], 'git add', envKey)
   const staged = await runGit(repoPath, ['diff', '--cached', '--quiet'], envKey)
   if (staged.exitCode === 0) return false
@@ -257,6 +258,22 @@ async function commitLocalSnapshot(repoPath: string, envKey: string): Promise<bo
     envKey,
   )
   return true
+}
+
+/** Snapshot hashes cover raw bytes, so git must not rewrite line endings. */
+async function ensureByteExactAttributes(repoPath: string): Promise<void> {
+  const attributesPath = join(repoPath, '.gitattributes')
+  let current: string | undefined
+  try {
+    current = await readFile(attributesPath, 'utf8')
+  } catch {
+    current = undefined
+  }
+  if (current !== undefined && /(^|\n)\s*\*\s+-text\s*(\n|$)/.test(current)) return
+  const next = current === undefined
+    ? '* -text\n'
+    : `${current.replace(/\s*$/, '')}\n* -text\n`
+  await writeFile(attributesPath, next, 'utf8')
 }
 
 function isPushRejected(result: GitCommandResult): boolean {
@@ -354,6 +371,7 @@ export async function pullSnapshotFromGit(config: GitSyncConfig): Promise<GitSyn
   } else {
     mergeOutput = await checkedGit(repoPath, ['checkout', '-B', branch, remoteRef], 'git checkout', envKey)
   }
+  await checkedGit(repoPath, ['checkout-index', '-a', '-f'], 'git checkout-index', envKey)
   return {
     ok: true,
     action: 'pull',

@@ -60,6 +60,34 @@ test('push and pull a snapshot through a local bare Git repository', async () =>
   }
 })
 
+test('push and pull preserve snapshot bytes when core.autocrlf is enabled', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-git-eol-'))
+  try {
+    const repoA = join(base, 'repo-a')
+    const repoB = join(base, 'repo-b')
+    const bare = join(base, 'remote.git')
+    await mkdir(repoA, { recursive: true })
+    await mkdir(repoB, { recursive: true })
+    execFileSync('git', ['init', '--bare', bare], { stdio: 'ignore' })
+    execFileSync('git', ['-C', repoA, 'init'], { stdio: 'ignore' })
+    execFileSync('git', ['-C', repoA, 'config', 'core.autocrlf', 'true'])
+    execFileSync('git', ['-C', repoB, 'init'], { stdio: 'ignore' })
+    execFileSync('git', ['-C', repoB, 'config', 'core.autocrlf', 'true'])
+    const crlf = 'first line\r\nsecond line\r\n'
+    await writeFile(join(repoA, 'manifest.json'), crlf, 'utf8')
+    const remoteUrl = pathToFileURL(bare).href
+
+    await pushSnapshotToGit({ repoPath: repoA, remoteUrl, branch: 'main' })
+    assert.equal(await readFile(join(repoA, 'manifest.json'), 'utf8'), crlf)
+    assert.match(await readFile(join(repoA, '.gitattributes'), 'utf8'), /\*\s+-text/)
+
+    await pullSnapshotFromGit({ repoPath: repoB, remoteUrl, branch: 'main' })
+    assert.equal(await readFile(join(repoB, 'manifest.json'), 'utf8'), crlf)
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
 test('pullThenPush merges remote history and keeps the local snapshot tree when histories diverge', async () => {
   const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-git-'))
   try {

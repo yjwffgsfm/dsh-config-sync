@@ -35,7 +35,7 @@ function legacySnapshotFilePath(repoDir: string, snapshotId: string, rootId: str
 
 async function readLegacyBlob(repoDir: string, hash: string): Promise<Uint8Array> {
   const bytes = await readFile(repoBlobPath(repoDir, hash))
-  if (sha256(bytes) !== hash) throw new Error(`Blob hash mismatch: ${hash}`)
+  if (sha256(bytes) !== hash) throw new Error(`快照数据校验失败：${hash}`)
   return bytes
 }
 
@@ -43,11 +43,12 @@ function createSnapshotBlobSource(
   repoDir: string,
   manifest: SyncManifest,
 ): BlobSource {
-  const candidates = new Map<string, string[]>()
+  const candidates = new Map<string, Array<{ path: string; label: string }>>()
   for (const file of collectManifestFiles(manifest)) {
-    const paths = [repoFilePath(repoDir, file.rootId, file.relativePath)]
+    const label = `${file.rootId}/${file.relativePath}`
+    const paths = [{ path: repoFilePath(repoDir, file.rootId, file.relativePath), label }]
     const legacy = legacySnapshotFilePath(repoDir, manifest.snapshotId, file.rootId, file.relativePath)
-    if (legacy !== undefined) paths.push(legacy)
+    if (legacy !== undefined) paths.push({ path: legacy, label })
     const list = candidates.get(file.hash)
     if (list === undefined) candidates.set(file.hash, paths)
     else list.push(...paths)
@@ -56,15 +57,15 @@ function createSnapshotBlobSource(
   return {
     async read(hash) {
       assertHash(hash)
-      for (const path of candidates.get(hash) ?? []) {
+      for (const candidate of candidates.get(hash) ?? []) {
         let bytes: Buffer
         try {
-          bytes = await readFile(path)
+          bytes = await readFile(candidate.path)
         } catch (error) {
           if (isErrno(error, 'ENOENT')) continue
           throw error
         }
-        if (sha256(bytes) !== hash) throw new Error(`Snapshot file hash mismatch: ${path}`)
+        if (sha256(bytes) !== hash) throw new Error(`快照文件校验失败：${candidate.label}（可能被修改或换行转换）`)
         return bytes
       }
       return readLegacyBlob(repoDir, hash)
