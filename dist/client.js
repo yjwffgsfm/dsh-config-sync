@@ -1352,6 +1352,77 @@ function ConfigSyncPage(props) {
           "Push commits the local snapshot repository and pushes it. Pull only fast-forwards and stops on uncommitted local changes. Build a plan on the Restore tab after pulling."
         )
       )
+    )
+  );
+  const settingsView = h(
+    "div",
+    { style: { display: "flex", flexDirection: "column", gap: "16px" } },
+    h(
+      "div",
+      { style: S.card },
+      h("h2", { style: S.cardTitle }, t("\u57FA\u672C\u8BBE\u7F6E", "Basic settings")),
+      h(
+        "p",
+        { style: S.hint },
+        t(
+          "\u8FD9\u91CC\u7684\u8DEF\u5F84\u53EA\u4FDD\u5B58\u5728\u672C\u673A\u914D\u7F6E\uFF1B\u4FDD\u5B58\u901A\u8FC7 configEditor \u5B8C\u6210\uFF0C\u63D2\u4EF6\u53EF\u80FD\u91CD\u65B0\u52A0\u8F7D\u3002",
+          "These paths are stored in local plugin configuration only. Saving uses configEditor and may reload the plugin."
+        )
+      ),
+      ...[
+        ["repoPath", t("\u5FEB\u7167\u4ED3\u5E93\u76EE\u5F55", "Snapshot repository directory")],
+        ["profileName", t("Profile \u540D\u79F0", "Profile name")],
+        ["dshHome", t("DSH \u914D\u7F6E\u6839\uFF08\u7559\u7A7A\u81EA\u52A8\u63A2\u6D4B\uFF09", "DSH home (blank to auto-detect)")],
+        ["stateDir", t("\u672C\u5730\u72B6\u6001\u76EE\u5F55\uFF08\u7559\u7A7A\u81EA\u52A8\uFF09", "Local state directory (blank to auto)")]
+      ].map(([key, label]) => {
+        const inputId = `config-sync-setting-${key}`;
+        return h(
+          "div",
+          { key, style: S.field },
+          h("label", { style: S.label, htmlFor: inputId }, label),
+          h("input", {
+            id: inputId,
+            name: key,
+            type: "text",
+            autoComplete: "off",
+            spellCheck: false,
+            disabled: busy !== null,
+            style: { ...S.input, width: "100%" },
+            value: settings[key] ?? "",
+            placeholder: key === "repoPath" ? t("\u4F8B\u5982 D:\\dsh-config-sync-repo", "e.g. D:\\dsh-config-sync-repo") : "",
+            onChange: (event) => setSettings((previous) => ({ ...previous, [key]: event.target.value }))
+          }),
+          key === "repoPath" ? h("p", { style: S.hint }, t("\u5FC5\u586B\uFF1A\u4FDD\u5B58\u914D\u7F6E\u5FEB\u7167\u7684\u672C\u5730\u76EE\u5F55\uFF1B\u6293\u53D6\u548C\u751F\u6210\u8BA1\u5212\u524D\u5148\u586B\u5199\u5E76\u4FDD\u5B58\u3002", "Required: local directory for configuration snapshots; fill and save it before capturing or planning.")) : null
+        );
+      }),
+      h(
+        "label",
+        { style: S.row },
+        h("input", {
+          type: "checkbox",
+          checked: settings.autoOverwrite,
+          disabled: busy !== null,
+          onChange: (event) => setSettings((previous) => ({ ...previous, autoOverwrite: event.target.checked }))
+        }),
+        h(
+          "span",
+          { style: S.label },
+          t("\u81EA\u52A8\u8986\u76D6\u51B2\u7A81\u6587\u4EF6\uFF08\u5199\u5165\u524D\u5907\u4EFD\uFF0C\u53EF\u56DE\u6EDA\uFF09", "Automatically overwrite conflicting files (backed up and rollback-capable)")
+        )
+      ),
+      h(
+        "p",
+        { style: S.hint },
+        t(
+          "\u5F00\u542F\u540E\uFF0C\u76EE\u6807\u673A\u5DF2\u6709\u4F46\u5185\u5BB9\u4E0D\u540C\u7684\u6587\u4EF6\u4F1A\u6309\u201C\u66F4\u65B0\u201D\u5904\u7406\u5E76\u5148\u5907\u4EFD\uFF0C\u800C\u4E0D\u662F\u4F5C\u4E3A\u51B2\u7A81\u963B\u6B62\u8BA1\u5212\uFF1B\u5173\u95ED\u65F6\u51B2\u7A81\u5FC5\u987B\u4EBA\u5DE5\u5904\u7406\u3002",
+          "When enabled, existing files with different content are planned as updates with backups instead of blocking conflicts. When disabled, conflicts require manual handling."
+        )
+      ),
+      h(
+        "div",
+        { style: S.row },
+        h("button", { type: "button", style: S.btnPrimary, disabled: busy !== null, onClick: saveSettings }, t("\u4FDD\u5B58\u8BBE\u7F6E", "Save settings"))
+      )
     ),
     h(
       "div",
@@ -1442,77 +1513,6 @@ function ConfigSyncPage(props) {
           "HTTPS \u5730\u5740\u4F7F\u7528\u7CFB\u7EDF Git \u51ED\u636E\u7BA1\u7406\u5668\uFF0C\u63D2\u4EF6\u4E0D\u4FDD\u5B58\u5BC6\u7801\u6216 token\uFF1BSSH \u53EF\u586B\u79C1\u94A5\u8DEF\u5F84\uFF0C\u7559\u7A7A\u5219\u4F7F\u7528 ssh \u914D\u7F6E\u3002",
           "HTTPS uses the system Git credential manager; the plugin does not store passwords or tokens. SSH can use a private key path, or ssh config when left blank."
         )
-      )
-    )
-  );
-  const settingsView = h(
-    "div",
-    { style: { display: "flex", flexDirection: "column", gap: "16px" } },
-    h(
-      "div",
-      { style: S.card },
-      h("h2", { style: S.cardTitle }, t("\u57FA\u672C\u8BBE\u7F6E", "Basic settings")),
-      h(
-        "p",
-        { style: S.hint },
-        t(
-          "\u8FD9\u91CC\u7684\u8DEF\u5F84\u53EA\u4FDD\u5B58\u5728\u672C\u673A\u914D\u7F6E\uFF1B\u4FDD\u5B58\u901A\u8FC7 configEditor \u5B8C\u6210\uFF0C\u63D2\u4EF6\u53EF\u80FD\u91CD\u65B0\u52A0\u8F7D\u3002",
-          "These paths are stored in local plugin configuration only. Saving uses configEditor and may reload the plugin."
-        )
-      ),
-      ...[
-        ["repoPath", t("\u5FEB\u7167\u4ED3\u5E93\u76EE\u5F55", "Snapshot repository directory")],
-        ["profileName", t("Profile \u540D\u79F0", "Profile name")],
-        ["dshHome", t("DSH \u914D\u7F6E\u6839\uFF08\u7559\u7A7A\u81EA\u52A8\u63A2\u6D4B\uFF09", "DSH home (blank to auto-detect)")],
-        ["stateDir", t("\u672C\u5730\u72B6\u6001\u76EE\u5F55\uFF08\u7559\u7A7A\u81EA\u52A8\uFF09", "Local state directory (blank to auto)")]
-      ].map(([key, label]) => {
-        const inputId = `config-sync-setting-${key}`;
-        return h(
-          "div",
-          { key, style: S.field },
-          h("label", { style: S.label, htmlFor: inputId }, label),
-          h("input", {
-            id: inputId,
-            name: key,
-            type: "text",
-            autoComplete: "off",
-            spellCheck: false,
-            disabled: busy !== null,
-            style: { ...S.input, width: "100%" },
-            value: settings[key] ?? "",
-            placeholder: key === "repoPath" ? t("\u4F8B\u5982 D:\\dsh-config-sync-repo", "e.g. D:\\dsh-config-sync-repo") : "",
-            onChange: (event) => setSettings((previous) => ({ ...previous, [key]: event.target.value }))
-          }),
-          key === "repoPath" ? h("p", { style: S.hint }, t("\u5FC5\u586B\uFF1A\u4FDD\u5B58\u914D\u7F6E\u5FEB\u7167\u7684\u672C\u5730\u76EE\u5F55\uFF1B\u6293\u53D6\u548C\u751F\u6210\u8BA1\u5212\u524D\u5148\u586B\u5199\u5E76\u4FDD\u5B58\u3002", "Required: local directory for configuration snapshots; fill and save it before capturing or planning.")) : null
-        );
-      }),
-      h(
-        "label",
-        { style: S.row },
-        h("input", {
-          type: "checkbox",
-          checked: settings.autoOverwrite,
-          disabled: busy !== null,
-          onChange: (event) => setSettings((previous) => ({ ...previous, autoOverwrite: event.target.checked }))
-        }),
-        h(
-          "span",
-          { style: S.label },
-          t("\u81EA\u52A8\u8986\u76D6\u51B2\u7A81\u6587\u4EF6\uFF08\u5199\u5165\u524D\u5907\u4EFD\uFF0C\u53EF\u56DE\u6EDA\uFF09", "Automatically overwrite conflicting files (backed up and rollback-capable)")
-        )
-      ),
-      h(
-        "p",
-        { style: S.hint },
-        t(
-          "\u5F00\u542F\u540E\uFF0C\u76EE\u6807\u673A\u5DF2\u6709\u4F46\u5185\u5BB9\u4E0D\u540C\u7684\u6587\u4EF6\u4F1A\u6309\u201C\u66F4\u65B0\u201D\u5904\u7406\u5E76\u5148\u5907\u4EFD\uFF0C\u800C\u4E0D\u662F\u4F5C\u4E3A\u51B2\u7A81\u963B\u6B62\u8BA1\u5212\uFF1B\u5173\u95ED\u65F6\u51B2\u7A81\u5FC5\u987B\u4EBA\u5DE5\u5904\u7406\u3002",
-          "When enabled, existing files with different content are planned as updates with backups instead of blocking conflicts. When disabled, conflicts require manual handling."
-        )
-      ),
-      h(
-        "div",
-        { style: S.row },
-        h("button", { type: "button", style: S.btnPrimary, disabled: busy !== null, onClick: saveSettings }, t("\u4FDD\u5B58\u8BBE\u7F6E", "Save settings"))
       )
     ),
     h(

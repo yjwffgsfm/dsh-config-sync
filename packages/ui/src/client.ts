@@ -1370,6 +1370,65 @@ function ConfigSyncPage(props: { ctx: any }): any {
         ),
       ),
     ),
+
+
+  )
+
+  const settingsView = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
+    h('div', { style: S.card },
+      h('h2', { style: S.cardTitle }, t('基本设置', 'Basic settings')),
+      h('p', { style: S.hint },
+        t(
+          '这里的路径只保存在本机配置；保存通过 configEditor 完成，插件可能重新加载。',
+          'These paths are stored in local plugin configuration only. Saving uses configEditor and may reload the plugin.',
+        ),
+      ),
+      ...([
+        ['repoPath', t('快照仓库目录', 'Snapshot repository directory')],
+        ['profileName', t('Profile 名称', 'Profile name')],
+        ['dshHome', t('DSH 配置根（留空自动探测）', 'DSH home (blank to auto-detect)')],
+        ['stateDir', t('本地状态目录（留空自动）', 'Local state directory (blank to auto)')],
+      ] as Array<['repoPath' | 'profileName' | 'dshHome' | 'stateDir', string]>).map(([key, label]) => {
+        const inputId = `config-sync-setting-${key}`
+        return h('div', { key, style: S.field },
+          h('label', { style: S.label, htmlFor: inputId }, label),
+          h('input', {
+            id: inputId,
+            name: key,
+            type: 'text',
+            autoComplete: 'off',
+            spellCheck: false,
+            disabled: busy !== null,
+            style: { ...S.input, width: '100%' },
+            value: (settings as any)[key] ?? '',
+            placeholder: key === 'repoPath' ? t('例如 D:\\dsh-config-sync-repo', 'e.g. D:\\dsh-config-sync-repo') : '',
+            onChange: (event: any) => setSettings((previous) => ({ ...previous, [key]: event.target.value })),
+          }),
+          key === 'repoPath'
+            ? h('p', { style: S.hint }, t('必填：保存配置快照的本地目录；抓取和生成计划前先填写并保存。', 'Required: local directory for configuration snapshots; fill and save it before capturing or planning.'))
+            : null,
+        )
+      }),
+      h('label', { style: S.row },
+        h('input', {
+          type: 'checkbox',
+          checked: settings.autoOverwrite,
+          disabled: busy !== null,
+          onChange: (event: any) => setSettings((previous) => ({ ...previous, autoOverwrite: event.target.checked })),
+        }),
+        h('span', { style: S.label },
+          t('自动覆盖冲突文件（写入前备份，可回滚）', 'Automatically overwrite conflicting files (backed up and rollback-capable)')),
+      ),
+      h('p', { style: S.hint },
+        t(
+          '开启后，目标机已有但内容不同的文件会按“更新”处理并先备份，而不是作为冲突阻止计划；关闭时冲突必须人工处理。',
+          'When enabled, existing files with different content are planned as updates with backups instead of blocking conflicts. When disabled, conflicts require manual handling.',
+        ),
+      ),
+      h('div', { style: S.row },
+        h('button', { type: 'button', style: S.btnPrimary, disabled: busy !== null, onClick: saveSettings }, t('保存设置', 'Save settings')),
+      ),
+    ),
     h('div', { style: S.card },
       h('h2', { style: S.cardTitle }, t('GitHub 同步设置', 'GitHub sync settings')),
       h('p', { style: S.hint },
@@ -1438,64 +1497,6 @@ function ConfigSyncPage(props: { ctx: any }): any {
           'HTTPS 地址使用系统 Git 凭据管理器，插件不保存密码或 token；SSH 可填私钥路径，留空则使用 ssh 配置。',
           'HTTPS uses the system Git credential manager; the plugin does not store passwords or tokens. SSH can use a private key path, or ssh config when left blank.',
         ),
-      ),
-    ),
-
-  )
-
-  const settingsView = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
-    h('div', { style: S.card },
-      h('h2', { style: S.cardTitle }, t('基本设置', 'Basic settings')),
-      h('p', { style: S.hint },
-        t(
-          '这里的路径只保存在本机配置；保存通过 configEditor 完成，插件可能重新加载。',
-          'These paths are stored in local plugin configuration only. Saving uses configEditor and may reload the plugin.',
-        ),
-      ),
-      ...([
-        ['repoPath', t('快照仓库目录', 'Snapshot repository directory')],
-        ['profileName', t('Profile 名称', 'Profile name')],
-        ['dshHome', t('DSH 配置根（留空自动探测）', 'DSH home (blank to auto-detect)')],
-        ['stateDir', t('本地状态目录（留空自动）', 'Local state directory (blank to auto)')],
-      ] as Array<['repoPath' | 'profileName' | 'dshHome' | 'stateDir', string]>).map(([key, label]) => {
-        const inputId = `config-sync-setting-${key}`
-        return h('div', { key, style: S.field },
-          h('label', { style: S.label, htmlFor: inputId }, label),
-          h('input', {
-            id: inputId,
-            name: key,
-            type: 'text',
-            autoComplete: 'off',
-            spellCheck: false,
-            disabled: busy !== null,
-            style: { ...S.input, width: '100%' },
-            value: (settings as any)[key] ?? '',
-            placeholder: key === 'repoPath' ? t('例如 D:\\dsh-config-sync-repo', 'e.g. D:\\dsh-config-sync-repo') : '',
-            onChange: (event: any) => setSettings((previous) => ({ ...previous, [key]: event.target.value })),
-          }),
-          key === 'repoPath'
-            ? h('p', { style: S.hint }, t('必填：保存配置快照的本地目录；抓取和生成计划前先填写并保存。', 'Required: local directory for configuration snapshots; fill and save it before capturing or planning.'))
-            : null,
-        )
-      }),
-      h('label', { style: S.row },
-        h('input', {
-          type: 'checkbox',
-          checked: settings.autoOverwrite,
-          disabled: busy !== null,
-          onChange: (event: any) => setSettings((previous) => ({ ...previous, autoOverwrite: event.target.checked })),
-        }),
-        h('span', { style: S.label },
-          t('自动覆盖冲突文件（写入前备份，可回滚）', 'Automatically overwrite conflicting files (backed up and rollback-capable)')),
-      ),
-      h('p', { style: S.hint },
-        t(
-          '开启后，目标机已有但内容不同的文件会按“更新”处理并先备份，而不是作为冲突阻止计划；关闭时冲突必须人工处理。',
-          'When enabled, existing files with different content are planned as updates with backups instead of blocking conflicts. When disabled, conflicts require manual handling.',
-        ),
-      ),
-      h('div', { style: S.row },
-        h('button', { type: 'button', style: S.btnPrimary, disabled: busy !== null, onClick: saveSettings }, t('保存设置', 'Save settings')),
       ),
     ),
     h('div', { style: S.card },
