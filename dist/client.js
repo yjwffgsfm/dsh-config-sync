@@ -186,7 +186,10 @@ var S = {
     flexDirection: "column",
     gap: "16px",
     boxSizing: "border-box",
-    minHeight: "100%"
+    height: "100%",
+    maxHeight: "100%",
+    minHeight: 0,
+    overflow: "hidden"
   },
   header: {
     display: "flex",
@@ -300,6 +303,10 @@ var S = {
     padding: "6px 8px",
     color: "var(--dsw-alias-label-secondary)",
     fontWeight: 500,
+    whiteSpace: "nowrap",
+    position: "sticky",
+    top: 0,
+    background: "var(--dsw-alias-bg-layer-1)",
     borderBottom: "1px solid var(--dsw-alias-border-l1)"
   },
   td: { padding: "6px 8px", borderBottom: "1px solid var(--dsw-alias-border-l1)", verticalAlign: "top", overflowWrap: "anywhere" },
@@ -1192,7 +1199,7 @@ function ConfigSyncPage(props) {
       ),
       plan.entries.length === 0 ? h("p", { style: S.hint }, t("\u8FD9\u4E2A\u8BA1\u5212\u6CA1\u6709\u6587\u4EF6\u6761\u76EE\u3002", "This plan has no file entries.")) : h(
         "div",
-        { style: { overflowX: "auto" } },
+        { style: { maxHeight: "60vh", overflow: "auto" } },
         h(
           "table",
           { style: S.table },
@@ -1601,10 +1608,24 @@ function ConfigSyncPage(props) {
     header,
     tabBar,
     conflictDialog,
-    tab === "snapshot" ? overview : null,
-    tab === "restore" ? planView : null,
-    tab === "sync" ? syncView : null,
-    tab === "settings" ? settingsView : null
+    h(
+      "div",
+      {
+        style: {
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          overflowX: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          gap: "16px"
+        }
+      },
+      tab === "snapshot" ? overview : null,
+      tab === "restore" ? planView : null,
+      tab === "sync" ? syncView : null,
+      tab === "settings" ? settingsView : null
+    )
   );
 }
 function apply(ctx) {

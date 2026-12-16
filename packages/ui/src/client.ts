@@ -208,7 +208,10 @@ const S: Record<string, any> = {
     flexDirection: 'column',
     gap: '16px',
     boxSizing: 'border-box',
-    minHeight: '100%',
+    height: '100%',
+    maxHeight: '100%',
+    minHeight: 0,
+    overflow: 'hidden',
   },
   header: {
     display: 'flex',
@@ -322,6 +325,10 @@ const S: Record<string, any> = {
     padding: '6px 8px',
     color: 'var(--dsw-alias-label-secondary)',
     fontWeight: 500,
+    whiteSpace: 'nowrap',
+    position: 'sticky',
+    top: 0,
+    background: 'var(--dsw-alias-bg-layer-1)',
     borderBottom: '1px solid var(--dsw-alias-border-l1)',
   },
   td: { padding: '6px 8px', borderBottom: '1px solid var(--dsw-alias-border-l1)', verticalAlign: 'top', overflowWrap: 'anywhere' },
@@ -1229,7 +1236,7 @@ function ConfigSyncPage(props: { ctx: any }): any {
       ),
       plan.entries.length === 0
         ? h('p', { style: S.hint }, t('这个计划没有文件条目。', 'This plan has no file entries.'))
-        : h('div', { style: { overflowX: 'auto' } },
+        : h('div', { style: { maxHeight: '60vh', overflow: 'auto' } },
           h('table', { style: S.table },
             h('thead', null, h('tr', null,
               h('th', { scope: 'col', style: S.th }, t('选择', 'Select')),
@@ -1564,10 +1571,22 @@ function ConfigSyncPage(props: { ctx: any }): any {
     header,
     tabBar,
     conflictDialog,
-    tab === 'snapshot' ? overview : null,
-    tab === 'restore' ? planView : null,
-    tab === 'sync' ? syncView : null,
-    tab === 'settings' ? settingsView : null,
+    h('div', {
+      style: {
+        flex: 1,
+        minHeight: 0,
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+      },
+    },
+      tab === 'snapshot' ? overview : null,
+      tab === 'restore' ? planView : null,
+      tab === 'sync' ? syncView : null,
+      tab === 'settings' ? settingsView : null,
+    ),
   )
 }
 
