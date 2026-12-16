@@ -473,6 +473,29 @@ test('capture, plan and apply return 409 when repoPath is not configured', async
   }
 })
 
+test('capture returns 409 LOCKED while another sync operation holds the lock', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-host-lock-'))
+  try {
+    const configState: any = {
+      dshHome: join(base, 'dsh'), profileName: 'desktop', stateDir: join(base, 'state'), repoPath: join(base, 'repo'),
+    }
+    await mkdir(join(configState.stateDir, 'sync.lock'), { recursive: true })
+    await writeFile(join(configState.stateDir, 'sync.lock', 'owner.json'), JSON.stringify({
+      pid: process.pid, hostname: hostname(), token: 'test-owner', planId: 'other', startedAt: new Date().toISOString(),
+    }), 'utf8')
+    const service = new ConfigSyncService(() => configState)
+    const captureRoute = createConfigSyncRoutes({} as any, service, configState)
+      .find((route) => route.path === '/dsh-config-sync/capture')
+    assert.ok(captureRoute)
+    const res = fakeRes()
+    await captureRoute!.handler(fakeReq('POST', {}), res, ownerPeer)
+    assert.equal(res.statusCode, 409)
+    assert.equal(JSON.parse(res.body).code, 'LOCKED')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
 test('apply runs the profile installer for config-and-plugins snapshots', async () => {
   const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-host-install-'))
   const savedAgentsHome = process.env.DSH_AGENTS_HOME
@@ -494,10 +517,12 @@ test('apply runs the profile installer for config-and-plugins snapshots', async 
     await mkdir(targetProfile, { recursive: true })
     const targetConfig: any = { dshHome: targetDsh, profileName: 'desktop', stateDir: join(base, 'target-state'), repoPath: repo }
     let installProfileRoot = ''
+    let installCount = 0
     const targetService = new ConfigSyncService(
       () => targetConfig,
       async (profileRoot: string) => {
         installProfileRoot = profileRoot
+        installCount += 1
         return { ok: true, command: 'fake pnpm install' }
       },
     )
@@ -520,6 +545,18 @@ test('apply runs the profile installer for config-and-plugins snapshots', async 
     assert.equal(applyBody.install.ok, true)
     assert.equal(installProfileRoot, targetProfile)
     assert.equal(await readFile(join(targetProfile, 'package.json'), 'utf8'), '{"name":"from-source"}\n')
+
+    const retryPlan = fakeRes()
+    await targetRoutes.find((route) => route.path === '/dsh-config-sync/plan')!.handler(fakeReq('POST', {}), retryPlan, ownerPeer)
+    const retryBody = JSON.parse(retryPlan.body)
+    assert.equal(retryBody.ok, true)
+    assert.equal(retryBody.plan.summary.unchanged >= 1, true)
+    const retryApply = fakeRes()
+    await targetRoutes.find((route) => route.path === '/dsh-config-sync/apply')!.handler(
+      fakeReq('POST', { planId: retryBody.plan.planId }), retryApply, ownerPeer,
+    )
+    assert.equal(JSON.parse(retryApply.body).ok, true)
+    assert.equal(installCount, 2)
   } finally {
     restoreEnv('DSH_AGENTS_HOME', savedAgentsHome)
     await rm(base, { recursive: true, force: true })

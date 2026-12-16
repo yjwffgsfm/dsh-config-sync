@@ -1,218 +1,97 @@
 # 架构说明
 
-本文描述仓库中已交付代码的模块划分、数据流、事务不变量以及 DSH Host/Client 集成契约。
-
-## 1. 包与构建产物
+## 1. 包结构
 
 ```text
-packages/
-  core/                 @dsh-config-sync/core
-    src/
-      types.ts          数据模型（清单、文件条目、计划、状态、探针等）
-      ids.ts            rootId / targetKey / fileEntryId
-      path-mapper.ts    相对路径规范化与根映射解析
-      fs-safety.ts      词法包含判断与父目录 realpath 逃逸检查
-      policy.ts         默认同步来源、denylist、可选单文件上限
-      secret.ts         结构化配置疑似凭据检测
-      hash.ts           SHA-256、常规文件哈希、原子写
-      manifest.ts       清单创建、校验、序列化
-      planner.ts        计划生成、计划校验/preflight
-      scan.ts           白名单扫描、blob 生成
-      repo.ts           快照仓库读写（manifest.json + 可读 snapshots/）
-      state.ts          本地状态、已保存计划、journal 读写与摘要
-      lock.ts           独占目录锁
-      apply.ts          事务 apply 与 journal 记录
-      install.ts        DSH 自带 Node/pnpm 的 Profile 依赖安装
-      verify.ts         计划/文件/journal 校验
-      rollback.ts       基于 journal 的回滚
-  cli/                  @dsh-config-sync/cli
-    src/main.ts         命令行入口（bin: dsh-config-sync）
-    dist/main.js        tsc 输出
-  dsh-plugin/           @dsh-config-sync/dsh-plugin
-    src/index.ts        Host 服务、鉴权路由、设置保存
-    dist/index.js       esbuild 打包的 Host bundle（内联 core 与 yaml）
-    dist/client.js      浏览器 Client bundle（由 packages/ui/build.mjs 写入）
-    cordis.patch.yml    插入 id: dsh-config-sync 的插件 row
-    locale/en.json      en 元数据
-    locale/zh.json      zh 元数据
-    docs/DETAIL.md      英文详情文档
-    docs/DETAIL.zh.md   中文详情文档
-    icon.svg            插件图标
-  ui/                   @dsh-config-sync/ui
-    src/client.ts       React 页面与组件
-    src/logic.ts        locale 字段/标签映射与计划阻塞判定
-    build.mjs           读取插件包名，生成 window.__ModuleLoader__.load(...) 包装
+package.json + cordis.patch.yml      DSH bundle @dsh-config-sync/dsh-plugin
+src/index.ts                         ConfigSyncService、鉴权路由、设置保存
+packages/core/src/
+  types.ts ids.ts version.ts         数据模型与稳定 ID
+  path-mapper.ts fs-safety.ts        相对路径规范化、根映射、realpath 边界与目录缓存
+  policy.ts secret.ts                同步白名单、排除规则、内容凭据启发式
+  hash.ts async.ts                   哈希/原子写/有界并发
+  manifest.ts planner.ts             清单与计划校验、并发本地探测
+  scan.ts repo.ts                    并发扫描、可读快照仓库读写
+  state.ts lock.ts                   journal/状态/计划读写、目录锁
+  apply.ts verify.ts rollback.ts     批量事务 apply、单次读盘校验、预检并行回滚
+  git-sync.ts install.ts             Git 快照同步、Profile 依赖安装
+packages/cli/src/main.ts             dsh-config-sync CLI
+packages/ui/src/                     React 面板与中英文辅助
+dist/                                已构建 Host 与浏览器 bundle
 ```
 
-根 `package.json` 脚本：
+构建链：`tsc` 编译 core 与 CLI，`build.mjs` 用 esbuild 打包 Host（内联 core 与 yaml），`packages/ui/build.mjs` 输出带 `window.__ModuleLoader__.load` 包装的 `dist/client.js`。测试为 10 个 `node --test` 文件。
 
-- `build`：core `tsc` → cli `tsc` → 根 `build.mjs` → `packages/ui/build.mjs`。
-- `typecheck`：CLI typecheck（连同 core 源类型）、Host 包、UI 包。
-- `test`：编译 core/cli、打包 Host/UI，再运行 9 个 `node --test` 测试文件。
+## 2. 数据模型
 
-## 2. 数据模型与本地目录
+- `SyncManifest`：`schemaVersion:1`、`engineVersion`、`sourceMachineId`、`snapshotId`、`createdAt`、`mode`、`rootsUsed`、`groups[groupId].files[]`、可选 `warnings`/`workspaces`。
+- `FileEntry`：`id = group|rootId|relativePath`、`group`、`rootId`、规范 POSIX 相对路径、SHA-256、字节数。
+- `SyncPlan`：`planId`、`manifestSnapshotId`、`direction:'apply'`、`entries[]`（`create|update|unchanged|delete|conflict|blocked`）、重算校验的 `summary`、`warnings`、`blockers`。
+- 本地状态 `LocalSyncState` 记录 `appliedSnapshotId` 与按 `rootId|relativePath` 索引的上次应用哈希。
 
-### 清单与快照仓库
-
-快照仓库是本地目录：
+## 3. 快照仓库
 
 ```text
 repo/
   manifest.json
-  snapshots/
-    <snapshotId>/
-      <rootId>/
-        <relativePath>
+  generations/<generation>/<encodeURIComponent(rootId)>/<relativePath>
 ```
 
-`SyncManifest` 关键字段：
+`scanConfig()` 按来源收集候选文件，按 `rootId|relativePath` 去重，然后有界并发读取/哈希/生成 blobs 与清单。`writeSnapshot()` 先校验全部待写 blob，再在全新 `generations/<generation>/` 中并发写文件并逐个 `fsync`，同步目录（平台不支持时为尽力而为），最后原子发布带 `generation` 的 `manifest.json`。旧代在发布前保持完整；发布后保留当前代与上一代，清理更早代、旧布局 `snapshots/`、`blobs/`，并清理旧清单直接根目录。`readSnapshot()` 只接受带合法 `generation` 的清单，按代读取并校验 SHA-256、按 hash 缓存已验证 blob；旧布局读取兼容已移除。
 
-- `schemaVersion: 1`、`engineVersion`、`snapshotId`、`createdAt`、`mode`、`sourceMachineId`；
-- `rootsUsed`：清单实际引用的根 id；
-- `groups[groupId]`：`enabled` 与 `files[]`；
-- `FileEntry`：`id = <group>|<rootId>|<relativePath>`、`group`、`rootId`、`relativePath`、`hash`、`size`。
-- `warnings`：抓取时跳过的路径/凭据/超限文件等 `{ code, target, message }` 列表。
+## 4. 操作流
 
-`relativePath` 统一为 POSIX 风格，清单不保存本机绝对路径。同一清单不允许跨组重复目标 `rootId|relativePath`。`writeSnapshot()` 先把文件写入 `snapshots/<snapshotId>/<rootId>/<relativePath>` 的暂存目录，校验内容哈希后整体改名发布，最后原子替换 `manifest.json`。快照 ID 不可复用。
+### scan / capture
 
-### 本地根映射
+白名单来源 + 自动插件数据发现 + `link:` 本地插件。本地插件目录必须是真实目录且 `package.json.name` 等于依赖键，保存到 `local-plugin-sources/<name>`，依赖改写成 `link:../../local-plugin-sources/<name>`。扫描跳过符号链接、排除目录/文件、超限文件与（显式启用时的）疑似凭据；告警排序写入清单。Host/CLI capture 持有与 apply 相同的 `stateDir/sync.lock`。
 
-`RootMapping { id, path, confirmed }` 只存在于本机参数/配置中。CLI 默认生成 `dshHome`、`profileRoot`、`agentsHome` 三个已确认根；`--roots FILE` 可覆盖或补充。Host 的 `resolveConfig()` 支持 `~`/`~/` 展开、忽略空白环境变量，并校验 `profileName` 为单段合法 id，防止拼出 `profileRoot` 之外。
+### plan
 
-### 本地状态目录
+`planApply()` 并发探测每个清单目标并分类：不存在→`create`，哈希相等→`unchanged`，本地哈希等于基线或开启 `overwrite`→`update`，否则 `conflict`；映射/探测失败→`blocked`。本地受管但清单中消失的文件只产生 `ORPHANED_MANAGED_FILE` 警告，不生成删除。`validateSyncPlan()` 校验结构、路径、哈希、摘要重算与唯一性；`preflightPlan()` 再计算阻塞原因。
 
-默认 `stateDir = <dshHome>/state/dsh-config-sync`，不进入快照仓库，也不在扫描来源中：
+### apply
 
-```text
-state.json                       appliedSnapshotId 与已应用文件基线
-plans/<planId>.json              已保存计划
-journals/<journalId>.json        事务日志
-backups/<journalId>/             被覆盖文件的备份、state.before.json
-sync.lock/owner.json             独占锁与持有者信息
-```
+1. 获取目录锁；校验清单、计划、快照/模式一致性、无冲突/阻塞/删除；核对计划与清单每个条目的 group/hash/id/size。
+2. 并发复核全部目标的当前哈希、父目录 realpath 与 blob 大小/哈希；`unchanged` 只验目标，不读 blob。
+3. 生成 journal 记录（目标、前/后哈希、备份路径、随机同目录临时路径、根路径）并先保存 `state.json` 备份。
+4. 顺序准备缺失目录；并发准备每个 create/update 的同目录临时文件：update 先复制原文件为备份并校验备份哈希，再写入临时文件（`O_NOFOLLOW` 可用时启用）并 `fsync`/`chmod` 为原权限。写入前与 rename 前重新校验父目录 realpath；rename 后核对目标 `dev/ino` 与临时文件一致且父目录仍在根内。
+5. 写入一次 `committing` journal；顺序在 rename 前再次核对目标状态，然后执行 rename。
+6. `verifyPlanFiles()` 有界并发一次读盘完成哈希与 JSON/YAML 语法检查；写入新本地状态；写入 `committed` journal；清理超过最近 50 条的已结束事务及其备份、孤儿备份。
+7. 成功后 Host/CLI 在选中了 `profile`/`local-plugins` 非阻塞条目（含 unchanged，便于重试安装）且非 `--skip-install` 时调用 `installProfileDependencies()`。CLI 的 `--roots` 覆盖 `profileRoot` 时，安装使用同一覆盖根。
 
-## 3. 操作流
+任一步失败：若 journal 已写，按 `rollbackJournalObject()` 逆序恢复 update、删除本次 create、清理临时文件与新建空目录、恢复 apply 前的 `state.json`；否则清理本次临时文件、空目录与备份目录。回滚自身失败返回 `errorCode:'ROLLBACK_FAILED'`。
 
-### 3.1 scan / capture
+### verify
 
-1. `scanConfig()` 按 `SyncPolicy.sources` 和 `enabledGroups` 扫描白名单来源。
-2. 根映射解析失败会给出 warning（包括 optional 来源）；来源缺失时可选项静默跳过，非可选项给出告警。
-3. 跳过 symlink；目录递归不跟随链接。对每个候选路径检查 denylist、文件大小（默认 2 MiB）和结构化配置中的疑似凭据模式。
-4. 对普通文件计算 SHA-256，生成 `FileEntry`，把内容收集到 blob 映射。
-5. 读取目录项错误或单文件消失/超限转为 warning，不使整次扫描崩溃。
-6. `writeSnapshot()` 把原文件按 `snapshots/<snapshotId>/<rootId>/<relativePath>` 可读目录写出并发布新快照清单。
+- `verifyPlanFiles()`：对非 blocked/conflict/delete 条目校验根映射、父目录 realpath、目标当前 SHA-256 与远端哈希，并复用同一次读取的 Buffer 检查 `.json`/`.yaml`/`.yml` 语法。
+- `verifyJournalFiles()`：要求 journal `committed`，校验每条 committed 记录、根映射、父目录 realpath、目标路径与 `afterHash` 及语法；committed journal 中存在未提交记录返回 `RECORD_NOT_COMMITTED`。
 
-### 3.2 plan
+### rollback
 
-`planApply()` 比较清单、根映射、本地文件探针和本地状态，逐文件生成：
+`rollbackJournal()` 获取同一把锁，读取并校验 journal 字段与路径边界：`targetPath` 必须等于 `rootPath/relativePath`；`tempFile`/`createdDirs` 必须在记录根内；`backupFile`/`previousStateFile` 必须在 `stateDir/backups/<journalId>/` 内；传入 `roots` 时 `rootPath` 必须与已确认配置根一致。预检并发分类记录并读取备份，拒绝覆盖 apply 后被外部修改的目标（`force` 例外）；动作阶段串行执行并在写入/删除前后重新校验父目录与目标。回滚完成后同样触发历史清理。回滚可重试，已 `rolled-back` 直接成功。
 
-- `create`：目标不存在；
-- `unchanged`：本地 hash 等于远端 hash；
-- `update`：本地 hash 等于上次应用基线，但与远端不同；
-- `conflict`：本地已有未受管文件（`LOCAL_FILE_EXISTS_UNMANAGED`），或本地在 apply 后又被修改（`LOCAL_FILE_MODIFIED`）；
-- `blocked`：根映射、路径校验或探针失败。
+## 5. 路径与锁
 
-当插件设置 `autoOverwrite` 开启时，`planApply({ overwrite: true })` 会把原本的 `conflict` 改为 `update`，并以 `OVERWRITE_UNMANAGED` / `OVERWRITE_MODIFIED` 标记；apply 预检只在目标当前 hash 等于条目 `localHash` 时放行，写入前仍备份原文件并记录 journal。
+- `canonicalizeRelativePath()` 拒绝空串、绝对路径、盘符、`.`/`..`、空段、跨平台非法字符、Windows 保留设备名、末尾点/空格；`RootResolver` 缓存根路径并返回 `ROOT_UNMAPPED`/`ROOT_UNCONFIRMED`。
+- `PathSafety` 缓存根的 realpath 与已验证父目录 realpath，减少每文件重复 stat；apply 写阶段通过不缓存的边界检查、临时文件/目标 inode 归属核对与 rename 后复核收窄 TOCTOU。`readRegularFile()` 在 POSIX 上使用 `O_NOFOLLOW` 打开并 `fstat` 复核常规文件。Node 无跨平台目录句柄，最后一次检查与系统调用之间的操作系统级微窗口仍需原生 `openat` 才能彻底消除。
+- 锁为 `stateDir/sync.lock` 目录 + owner 文件（pid、hostname、token、planId）。本机存活持有者不会被超时抢占，本机已退出进程留下的锁通过 rename 到隔离目录后再清理；远程主机锁不自动抢占；释放同样先 rename 到隔离目录并核对 token。
 
-`delete` 仅保留在数据模型中，当前不生成删除计划；本地受管但清单中消失的文件只产生 `ORPHANED_MANAGED_FILE` 警告。`full-migration` 模式产生 `UNSUPPORTED_MODE` 阻塞项；`config-only` 与 `config-and-plugins` 可应用。
+## 6. Git 同步
 
-计划经 `validateSyncPlan()` 校验结构与重算摘要后保存到 `stateDir/plans/<planId>.json`。preflight 不信任 `summary` 中的旧数字，而是从 `entries` 重算并检查 schema、唯一性、字段和阻塞状态。
+- 目标目录必须是独立工作树；位于其他仓库内部会拒绝，避免误提交父仓库。
+- `repoPath` 默认分支 main，支持 push、pull（仅快进）、pull-merge（`ours` 合并保留本地树）、push、force-push。
+- 清理继承的 `GIT_*` 环境变量；`GIT_SSH_COMMAND` 中密钥路径用 shell 单引号转义；HTTPS 地址拒绝内嵌凭据。
+- push 前确保根 `.gitattributes` 与 `.git/info/attributes` 有 `* -text`，并在 git 调用中禁用换行转换；pull 在强制 `checkout-index` 前要求工作区干净。
+- `getGitSyncStatus()` 用 `status --porcelain=v2 --branch` 合并分支/脏状态/领先落后信息，减少子进程数。
 
-### 3.3 apply 事务
+## 7. Host 与 UI 契约
 
-`applyPlan()` 的执行顺序：
+- Host 入口 `apply(ctx, config)`：`ctx.inject(['webServer'])` 中注册 14 条 `/dsh-config-sync/*` exact 路由，声明 `auth:'required'`，检查同源、`Sec-Fetch-Site`、`peer.principal.kind==='owner'` 与连接中止信号。
+- 路由：status、journals、settings(GET/POST)、capture、plan、apply、verify、rollback、git/status、git/push、git/pull、git/pull-push、git/pull-merge、git/force-push。body 上限默认 64 KiB（apply 1 MiB），非法 JSON/字段 400，超限 413，不支持方法 405（含原型链名称）。
+- capture 与所有 Git 写路由使用同一 stateDir 目录锁；`/git/pull-push` 在 core 中共享一次提交与 fetch/merge，避免重复 init/commit。
+- UI 只 `require('react')`，通过 `ctx.slots.inject('main'/'sidebar.panellist')` 成对注册并清理。当前五标签：快照、同步、历史、恢复、设置；历史页调用 `/journals`、`/verify`、`/rollback`，支持回滚二次确认和强制覆盖勾选。语言取自 locale snapshot `active`，兜底浏览器语言；所有内容经 React 文本节点渲染。
+- UI 关键行为：加载时重置插件/数据选择为当前 scope，避免过期白名单；计划选择使用 Set 计算；仅构造当前标签视图；强制推送弹确认框；Git 错误同时显示在全局提示与进度区；上次 apply 结果展示校验与安装输出。
 
-1. 获取 `stateDir/sync.lock` 独占目录锁；本机存活持有者的锁不会因超时被抢占，本机已退出进程留下的锁可恢复；其他主机锁按陈旧时间处理。释放时再次核对 owner token。
-2. 校验清单与计划：`validateManifest(manifest)`、`validateSyncPlan(plan)`，校验快照 ID、模式、计划条目与清单文件的 `group`/`remoteHash`/size 一致性，以及 `preflightPlan(plan)` 无阻塞、冲突、blocked、delete。
-3. 检查目标根存在且为目录；对 `create/update/unchanged` 目标复核当前 hash、父目录 realpath 不逃出根，并验证 blob 的大小与 SHA-256。计划生成后目标出现、消失或被改动会产生 `STALE_PLAN_TARGET`。
-4. 写 `journals/<journalId>.json`，记录每条待写目标的 `targetPath`、`rootPath`、`rootId`、`relativePath`、`group`、`action`、`beforeHash`、`afterHash`、备份/临时文件、提交标记、创建目录、上一份状态备份路径。
-5. 对 `update` 目标先把原文件复制到 `backups/<journalId>/` 并校验备份 hash；然后对每个 `create/update` 目标确保父目录位于根内、在目标同目录创建 `wx` 临时文件、写入、`fsync`、再次确认目标状态后 `rename`，并更新 journal 提交标记。
-6. 全部写入后执行 `verifyPlanFiles()`：重读目标 hash，并对 `.json` 执行 `JSON.parse`、对 `.yaml`/`.yml` 用 `yaml.parseDocument()` 检查错误。
-7. 备份当前 `state.json` 到事务备份目录，写入新的 `appliedSnapshotId` 与文件基线，最后把 journal 标记为 `committed`。
-8. `config-and-plugins` 模式下，Host/CLI 在事务成功后调用 `installProfileDependencies()`，使用 DSH 自带 Node 运行 `pnpm install --no-frozen-lockfile`；`install.ok=false` 会随结果返回给 UI/CLI，不伪装成安装成功。
+## 8. 能力边界
 
-失败处理：
-
-- 任一步失败按 journal 逆序回滚：`update` 用备份恢复并校验恢复后 hash；`create` 删除本事务新建且状态匹配的目标；清理临时文件和本事务新建的空目录；恢复上一份状态文件（若原来不存在则移除）。
-- 回滚自身失败时返回 `errorCode: 'ROLLBACK_FAILED'`，不会把 apply 报告为成功；锁错误返回 `errorCode: 'LOCKED'`。
-- 事务记录包含 `rootPath` 和 `previousStateFile`，使回滚和校验不依赖重新猜测根路径或状态基线。
-
-### 3.4 verify
-
-- `preflightPlan()`：先 `validateSyncPlan()`，再检查是否无 blockers、conflict、blocked、delete 条目。
-- `verifyPlanFiles()`：校验计划条目的根映射、父目录 realpath、目标 hash 与远端 hash，并检查 JSON/YAML 语法。
-- `verifyJournalFiles()`：要求 journal 状态为 `committed` 且每条记录已提交；校验根映射、目标父目录不逃逸、目标 hash 等于 `afterHash`，并检查语法。存在未提交记录会返回 `RECORD_NOT_COMMITTED`。
-
-### 3.5 rollback
-
-`rollbackJournal()` 先获取同一把同步锁，再读取并分类 journal 记录：
-
-- 对 `update`，若当前 hash 已等于 `beforeHash` 视为此前已恢复并跳过；等于 `afterHash` 或目标缺失则用备份恢复；被外部改成其他内容时默认拒绝（`ROLLBACK_TARGET_MODIFIED`），`force` 才覆盖。
-- 对 `create`，当前缺失则跳过；等于 `afterHash` 则删除；被外部修改时默认拒绝，`force` 才删除。
-- 可识别发生在 rename 后、journal 提交标记写入前的崩溃：即使记录尚未标记 committed，只要临时文件已消失/目标已等于 `afterHash`，也会纳入回滚。
-- 回滚前检查父目录 realpath，恢复前/后校验备份和恢复 hash；完成后清理事务临时文件与新建空目录，恢复上一份 `state.json`，并把 journal 标为 `rolled-back`。
-- 回滚可重试且幂等：已 `rolled-back` 的 journal 再次回滚直接成功；部分完成后重试只处理剩余项。
-
-## 4. 路径与安全策略
-
-- `canonicalizeRelativePath()` 拒绝空路径、绝对路径、盘符、UNC、空段、`.`/`..`、跨平台非法字符、Windows 保留设备名、末尾点或空格。`..foo` 这类合法段不误判为逃逸。
-- `RootResolver` 检查根存在映射且 `confirmed: true`；否则返回 `ROOT_UNMAPPED` 或 `ROOT_UNCONFIRMED`。解析后同时做词法包含判断。
-- `assertParentWithinRoot()` 查找目标最近的已存在父目录并 `realpath`，确认其位于根的 realpath 内；scan、apply、verify、rollback 均使用，避免经父目录 symlink/junction 逃出根。单文件本身为 symlink 时由 `lstat`/`hashRegularFile` 拒绝。
-- 默认 `DEFAULT_SYNC_POLICY`：
-  - `mode: 'config-and-plugins'`；
-  - `enabledGroups: ['profile', 'prompt', 'skills', 'presets', 'memory', 'plugin-settings', 'plugin-data', 'local-plugins']`；
-  - `profile`：`profileRoot` 下 `package.json`、`pnpm-lock.yaml`、`cordis.yml`、`cordis.patch.yml`、`pnpm-workspace.yaml`；
-  - `prompt`：`dshHome/AGENTS.md`、`dshHome/prompt-inject.md`、`agentsHome/AGENTS.md`；
-  - `skills`：`dshHome/skills/**`、`agentsHome/skills/**`；
-  - `presets`：`dshHome/.agent-presets/**`；
-  - `memory`：`dshHome/soul-md/**`；
-  - `plugin-settings`：`.dsh-market/state.json`、`storages/mcp_connector.json`、`dsh-windows-mcp.versions.json`、`dsh-startup.json`（boot-suite 的开机画面/声音等设置）等显式白名单；
-  - `plugin-data`：自动枚举 `dshHome` 一级插件目录并收录 `dshHome` 顶层与 `storages/` 下的散配置文件（受黑名单约束；跳过 sessions/attachments/backups/storages 顶层扫描/dsh-market/runtime/cache 等运行时目录）；
-  - `local-plugins`：解析 Profile `package.json` 的 `link:` 依赖，复制源码目录到 `local-plugin-sources/<依赖名>`，并把依赖改写成 `link:../../local-plugin-sources/<依赖名>`；`node_modules`、`.git`、凭据文件名和超限文件跳过；
-  - denylist 目录段：`.git`、`node_modules`、`sessions`、`attachments`、`local-plugins`、`workspaces`、`cache`、`logs`、`electron`、`browser-profile`、`browser-profiles`；
-  - denylist 文件模式：`.env*`、`.credentials.yaml`、`.npmrc`/`.pypirc`/`.netrc`、`*credentials*.json`、token/secret/password 结构化配置文件、`relay*.json`、`workspace(-registry).json`、SSH 私钥名、`*.db`/`*.sqlite*`、`*.pem`/`*.key`/`*.pfx`/`*.p12`；
-  - 默认不限制 `maxFileBytes`（可选策略字段），`scanContentForSecrets: false`，`captureLinkedPlugins: true`，`capturePluginData: true`。
-- `secret.ts` 的内容级窄正则检测在显式开启 `scanContentForSecrets` 时生效；默认迁移模式保留路径级凭据黑名单。
-
-## 5. DSH Host 集成契约
-
-- 包名：`@dsh-config-sync/dsh-plugin`；`engines.dsh: ^0.3.0-rc.2`，`engines.node: >=22`。
-- `package.json` 声明 `dsh.bundle.patch: ./cordis.patch.yml`、`dsh.client.platform: web`、`exports['./client']` 指向 `dist/client.js`，并打包 locale、icon、docs、dist。
-- 补丁插入 row `id: dsh-config-sync`，默认配置字段：`repoPath`、`profileName`、`dshHome`、`stateDir`。
-- Host 入口导出 `apply(ctx, config)`；通过 `ctx.inject(['webServer'], scoped => ...)` 在 `scoped.effect()` 中注册路由。`ConfigSyncService` 封装状态、抓取、计划、应用、校验、回滚和事务摘要，与 CLI 共用 core。
-- 路由均为 exact 且 `auth: 'required'`：
-
-| 方法 | 路径 | 作用 |
-|---|---|---|
-| GET | `/dsh-config-sync/status` | 配置、根映射、本地状态、快照摘要、锁与最近 journal |
-| GET | `/dsh-config-sync/journals` | 事务摘要列表 |
-| GET/POST | `/dsh-config-sync/settings` | 读取设置 / 通过 `configEditor.edit()` 合并保存 |
-| POST | `/dsh-config-sync/capture` | 扫描当前配置并写快照（可带 `snapshotId`） |
-| POST | `/dsh-config-sync/plan` | 生成并保存计划，`ok` 由 preflight 决定 |
-| POST | `/dsh-config-sync/apply` | 应用已保存计划，请求体 `{ planId }` |
-| POST | `/dsh-config-sync/verify` | 校验 journal，请求体 `{ journalId }` |
-| POST | `/dsh-config-sync/rollback` | 回滚 journal，请求体 `{ journalId, force? }` |
-
-- 路由鉴权：除 `auth: 'required'` 外，Handler 检查本机同源/`Sec-Fetch-Site`/Host（Origin 与 Host 比较忽略主机名大小写）、`peer.principal.kind === 'owner'`、`peer.signal.aborted`；缺少或非 owner peer、目标已中止或跨源请求统一返回 403。无 `Origin` 的本机请求和 `app:` 同源请求按 `originAllowed()` 规则处理。
-- HTTP 错误语义：`HttpError` 把非法 JSON、非对象 body、缺少/非法 `planId`/`journalId` 映射为 400；body 超过上限映射为 413；不支持的方法（包括 `constructor`/`__proto__`/`toString` 等原型链名称）返回 405；无 owner 鉴权或跨源返回 403；其他异常返回 500 JSON。
-- 配置保存：`/dsh-config-sync/settings` 通过 `ctx.fiber.entry` 与 `ctx.get('configEditor').edit()` 合并写入配置；缺失 `configEditor` 或 editor 拒绝时返回错误。不会直接改写活动 profile 的 `cordis.patch.yml`。
-- Host 不声称支持不存在的退出钩子；apply 不检测 DSH 是否运行，不自动退出/重启进程。
-
-## 6. UI 契约
-
-- `packages/ui/build.mjs` 从根 `package.json` 读取包名作为模块 id，要求 `dsh.client.platform === 'web'` 且 `exports['./client']` 位于插件包内，然后用 esbuild 输出 CJS 到 `dist/client.js`，外层包装为 `window.__ModuleLoader__.load({ id, factory: (require) => ... })`。
-- Client 模块只从浏览器模块表 `require('react')` 获取 React；导出 `inject = ['slots']` 与 `apply(ctx)`。
-- 注册方式：`ctx.slots.inject('main', () => ctx.slots.inject('sidebar.panellist', () => ...))`，成对注册 `main`（key `dsh-config-sync`）与 `sidebar.panellist`（id `dsh-config-sync`，order 36），清理函数同时释放两者。
-- locale：使用 `ctx.locale.getSnapshot()` 的 `active` 字段，并订阅 `ctx.locale.subscribe()` 的变化；无法读取时按 `document.documentElement.lang`/`navigator.language` 兜底。页面内嵌中英文案，未向宿主注册字典命名空间。
-- 样式只用 `--dsw-alias-*` 主题 token（不引用未在运行 token 列表中的 `label-primary-foreground`）；包含 `aria-live` 通知/错误、`aria-pressed` 标签、表格 `scope`、设置项 label 关联与 busy 禁用。
-- 页面数据全部来自 `/dsh-config-sync/*` API，前端不自行计算路径映射或计划；`logic.ts` 负责 locale 字段解析与计划阻塞判定（`envelope.ok === false`、blockers、conflict、blocked、delete）。
-- 页面功能：总览（状态、抓取、生成计划、最近应用结果）、计划（摘要、阻塞/告警、文件级预览、阻塞时禁用执行、成功后清除已消费计划）、根映射（只读表格）、历史（journal 列表、verify、回滚内联二次确认、force 风险选项、校验报告）、设置（输入并保存路径配置）。
-
-## 7. 不变量与能力边界
-
-- 变更操作必须先计划后执行；`apply` 只接受与当前快照一致且通过结构校验的已保存计划。
-- 写入失败不能报告成功；只有目标校验、状态写入和 journal 提交都成功才返回 `ok: true`。
-- 回滚默认拒绝覆盖外部修改；强制回滚需显式 `force`。
-- 不生成删除计划；不删除清单之外的未受管文件。
-- 当前实现不包含：会话/附件同步、工作区文件或登记表同步、数据库/可执行运行时同步、Git/WebDAV 云端传输、DSH 退出/重启控制、逐文件冲突合并、完整健康检查页、快照时间线 diff、根映射/插件设置来源 UI 管理。
-- 测试与边界说明见 [测试说明](TESTING.md)。
+不同步会话/附件/工作区/数据库/可执行运行时；不生成删除计划；`full-migration` 不支持；快照按代切换，目录 fsync 在部分平台为尽力而为；历史保留最近 50 条已结束事务；不包含 WebDAV/云同步。自动化包含 Edge 无头真实浏览器渲染/交互验证，并核对了真实 profile 的 junction、bundle 条目与 fiber active；不覆盖双机与 macOS/Linux 实机。

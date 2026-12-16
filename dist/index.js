@@ -3322,9 +3322,9 @@ var require_stringifyDocument = __commonJS({
       const lines = [];
       let hasDirectives = options.directives === true;
       if (options.directives !== false && doc.directives) {
-        const dir = doc.directives.toString(doc);
-        if (dir) {
-          lines.push(dir);
+        const dir2 = doc.directives.toString(doc);
+        if (dir2) {
+          lines.push(dir2);
           hasDirectives = true;
         } else if (doc.directives.docStart)
           hasDirectives = true;
@@ -3994,10 +3994,10 @@ var require_resolve_block_map = __commonJS({
       let offset = bm.offset;
       let commentEnd = null;
       for (const collItem of bm.items) {
-        const { start, key, sep: sep3, value } = collItem;
+        const { start, key, sep: sep2, value } = collItem;
         const keyProps = resolveProps.resolveProps(start, {
           indicator: "explicit-key-ind",
-          next: key ?? sep3?.[0],
+          next: key ?? sep2?.[0],
           offset,
           onError,
           parentIndent: bm.indent,
@@ -4011,7 +4011,7 @@ var require_resolve_block_map = __commonJS({
             else if ("indent" in key && key.indent !== bm.indent)
               onError(offset, "BAD_INDENT", startColMsg);
           }
-          if (!keyProps.anchor && !keyProps.tag && !sep3) {
+          if (!keyProps.anchor && !keyProps.tag && !sep2) {
             commentEnd = keyProps.end;
             if (keyProps.comment) {
               if (map.comment)
@@ -4035,7 +4035,7 @@ var require_resolve_block_map = __commonJS({
         ctx.atKey = false;
         if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
           onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
-        const valueProps = resolveProps.resolveProps(sep3 ?? [], {
+        const valueProps = resolveProps.resolveProps(sep2 ?? [], {
           indicator: "map-value-ind",
           next: value,
           offset: keyNode.range[2],
@@ -4051,7 +4051,7 @@ var require_resolve_block_map = __commonJS({
             if (ctx.options.strict && keyProps.start < valueProps.found.offset - 1024)
               onError(keyNode.range, "KEY_OVER_1024_CHARS", "The : indicator must be at most 1024 chars after the start of an implicit block mapping key");
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep3, null, valueProps, onError);
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep2, null, valueProps, onError);
           if (ctx.schema.compat)
             utilFlowIndentCheck.flowIndentCheck(bm.indent, value, onError);
           offset = valueNode.range[2];
@@ -4142,7 +4142,7 @@ var require_resolve_end = __commonJS({
       let comment = "";
       if (end) {
         let hasSpace = false;
-        let sep3 = "";
+        let sep2 = "";
         for (const token of end) {
           const { source, type } = token;
           switch (type) {
@@ -4156,13 +4156,13 @@ var require_resolve_end = __commonJS({
               if (!comment)
                 comment = cb;
               else
-                comment += sep3 + cb;
-              sep3 = "";
+                comment += sep2 + cb;
+              sep2 = "";
               break;
             }
             case "newline":
               if (comment)
-                sep3 += source;
+                sep2 += source;
               hasSpace = true;
               break;
             default:
@@ -4205,18 +4205,18 @@ var require_resolve_flow_collection = __commonJS({
       let offset = fc.offset + fc.start.source.length;
       for (let i = 0; i < fc.items.length; ++i) {
         const collItem = fc.items[i];
-        const { start, key, sep: sep3, value } = collItem;
+        const { start, key, sep: sep2, value } = collItem;
         const props = resolveProps.resolveProps(start, {
           flow: fcName,
           indicator: "explicit-key-ind",
-          next: key ?? sep3?.[0],
+          next: key ?? sep2?.[0],
           offset,
           onError,
           parentIndent: fc.indent,
           startOnNewline: false
         });
         if (!props.found) {
-          if (!props.anchor && !props.tag && !sep3 && !value) {
+          if (!props.anchor && !props.tag && !sep2 && !value) {
             if (i === 0 && props.comma)
               onError(props.comma, "UNEXPECTED_TOKEN", `Unexpected , in ${fcName}`);
             else if (i < fc.items.length - 1)
@@ -4270,8 +4270,8 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap && !sep3 && !props.found) {
-          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep3, null, props, onError);
+        if (!isMap && !sep2 && !props.found) {
+          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep2, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
           if (isBlock(value))
@@ -4283,7 +4283,7 @@ var require_resolve_flow_collection = __commonJS({
           if (isBlock(key))
             onError(keyNode.range, "BLOCK_IN_FLOW", blockMsg);
           ctx.atKey = false;
-          const valueProps = resolveProps.resolveProps(sep3 ?? [], {
+          const valueProps = resolveProps.resolveProps(sep2 ?? [], {
             flow: fcName,
             indicator: "map-value-ind",
             next: value,
@@ -4294,8 +4294,8 @@ var require_resolve_flow_collection = __commonJS({
           });
           if (valueProps.found) {
             if (!isMap && !props.found && ctx.options.strict) {
-              if (sep3)
-                for (const st of sep3) {
+              if (sep2)
+                for (const st of sep2) {
                   if (st === valueProps.found)
                     break;
                   if (st.type === "newline") {
@@ -4312,7 +4312,7 @@ var require_resolve_flow_collection = __commonJS({
             else
               onError(valueProps.start, "MISSING_CHAR", `Missing , or : between ${fcName} items`);
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep3, null, valueProps, onError) : null;
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep2, null, valueProps, onError) : null;
           if (valueNode) {
             if (isBlock(value))
               onError(valueNode.range, "BLOCK_IN_FLOW", blockMsg);
@@ -4492,7 +4492,7 @@ var require_resolve_block_scalar = __commonJS({
           chompStart = i + 1;
       }
       let value = "";
-      let sep3 = "";
+      let sep2 = "";
       let prevMoreIndented = false;
       for (let i = 0; i < contentStart; ++i)
         value += lines[i][0].slice(trimIndent) + "\n";
@@ -4509,24 +4509,24 @@ var require_resolve_block_scalar = __commonJS({
           indent = "";
         }
         if (type === Scalar.Scalar.BLOCK_LITERAL) {
-          value += sep3 + indent.slice(trimIndent) + content;
-          sep3 = "\n";
+          value += sep2 + indent.slice(trimIndent) + content;
+          sep2 = "\n";
         } else if (indent.length > trimIndent || content[0] === "	") {
-          if (sep3 === " ")
-            sep3 = "\n";
-          else if (!prevMoreIndented && sep3 === "\n")
-            sep3 = "\n\n";
-          value += sep3 + indent.slice(trimIndent) + content;
-          sep3 = "\n";
+          if (sep2 === " ")
+            sep2 = "\n";
+          else if (!prevMoreIndented && sep2 === "\n")
+            sep2 = "\n\n";
+          value += sep2 + indent.slice(trimIndent) + content;
+          sep2 = "\n";
           prevMoreIndented = true;
         } else if (content === "") {
-          if (sep3 === "\n")
+          if (sep2 === "\n")
             value += "\n";
           else
-            sep3 = "\n";
+            sep2 = "\n";
         } else {
-          value += sep3 + content;
-          sep3 = " ";
+          value += sep2 + content;
+          sep2 = " ";
           prevMoreIndented = false;
         }
       }
@@ -4709,25 +4709,25 @@ var require_resolve_flow_scalar = __commonJS({
         trimBoth = /^[ \t]+|[ \t]+$/g;
       }
       let res = match[1].replace(trimEnd, "");
-      let sep3 = " ";
+      let sep2 = " ";
       let pos = line.lastIndex;
       while (match = line.exec(source)) {
         const lm = match[1].replace(trimBoth, "");
         if (lm === "") {
-          if (sep3 === "\n")
-            res += sep3;
+          if (sep2 === "\n")
+            res += sep2;
           else
-            sep3 = "\n";
+            sep2 = "\n";
         } else {
-          res += sep3 + lm;
-          sep3 = " ";
+          res += sep2 + lm;
+          sep2 = " ";
         }
         pos = line.lastIndex;
       }
       const last = /[ \t]*(.*)/sy;
       last.lastIndex = pos;
       match = last.exec(source);
-      return res + sep3 + (match?.[1] ?? "");
+      return res + sep2 + (match?.[1] ?? "");
     }
     function doubleQuotedValue(source, onError) {
       let res = "";
@@ -5537,14 +5537,14 @@ var require_cst_stringify = __commonJS({
         }
       }
     }
-    function stringifyItem({ start, key, sep: sep3, value }) {
+    function stringifyItem({ start, key, sep: sep2, value }) {
       let res = "";
       for (const st of start)
         res += st.source;
       if (key)
         res += stringifyToken(key);
-      if (sep3)
-        for (const st of sep3)
+      if (sep2)
+        for (const st of sep2)
           res += st.source;
       if (value)
         res += stringifyToken(value);
@@ -6711,18 +6711,18 @@ var require_parser = __commonJS({
         if (this.type === "map-value-ind") {
           const prev = getPrevProps(this.peek(2));
           const start = getFirstKeyStartProps(prev);
-          let sep3;
+          let sep2;
           if (scalar.end) {
-            sep3 = scalar.end;
-            sep3.push(this.sourceToken);
+            sep2 = scalar.end;
+            sep2.push(this.sourceToken);
             delete scalar.end;
           } else
-            sep3 = [this.sourceToken];
+            sep2 = [this.sourceToken];
           const map = {
             type: "block-map",
             offset: scalar.offset,
             indent: scalar.indent,
-            items: [{ start, key: scalar, sep: sep3 }]
+            items: [{ start, key: scalar, sep: sep2 }]
           };
           this.onKeyLine = true;
           this.stack[this.stack.length - 1] = map;
@@ -6875,15 +6875,15 @@ var require_parser = __commonJS({
                 } else if (isFlowToken(it.key) && !includesToken(it.sep, "newline")) {
                   const start2 = getFirstKeyStartProps(it.start);
                   const key = it.key;
-                  const sep3 = it.sep;
-                  sep3.push(this.sourceToken);
+                  const sep2 = it.sep;
+                  sep2.push(this.sourceToken);
                   delete it.key;
                   delete it.sep;
                   this.stack.push({
                     type: "block-map",
                     offset: this.offset,
                     indent: this.indent,
-                    items: [{ start: start2, key, sep: sep3 }]
+                    items: [{ start: start2, key, sep: sep2 }]
                   });
                 } else if (start.length > 0) {
                   it.sep = it.sep.concat(start, this.sourceToken);
@@ -7077,13 +7077,13 @@ var require_parser = __commonJS({
             const prev = getPrevProps(parent);
             const start = getFirstKeyStartProps(prev);
             fixFlowSeqItems(fc);
-            const sep3 = fc.end.splice(1, fc.end.length);
-            sep3.push(this.sourceToken);
+            const sep2 = fc.end.splice(1, fc.end.length);
+            sep2.push(this.sourceToken);
             const map = {
               type: "block-map",
               offset: fc.offset,
               indent: fc.indent,
-              items: [{ start, key: fc, sep: sep3 }]
+              items: [{ start, key: fc, sep: sep2 }]
             };
             this.onKeyLine = true;
             this.stack[this.stack.length - 1] = map;
@@ -7363,31 +7363,33 @@ var require_dist = __commonJS({
 
 // src/index.ts
 import { homedir, hostname } from "node:os";
-import { readFile as readFile9, readdir as readdir3 } from "node:fs/promises";
-import { join as join9 } from "node:path";
+import { readFile as readFile7, readdir as readdir4 } from "node:fs/promises";
+import { join as join10 } from "node:path";
 
 // packages/core/src/version.ts
 var ENGINE_VERSION = "0.1.0";
 var MANIFEST_SCHEMA_VERSION = 1;
 
 // packages/core/src/policy.ts
+var file = (group, rootId, relativePath) => ({ group, rootId, relativePath, kind: "file", optional: true });
+var dir = (group, rootId, relativePath) => ({ group, rootId, relativePath, kind: "directory", optional: true });
 var DEFAULT_CONFIG_SOURCES = [
-  { group: "profile", rootId: "profileRoot", relativePath: "package.json", kind: "file", optional: true },
-  { group: "profile", rootId: "profileRoot", relativePath: "pnpm-lock.yaml", kind: "file", optional: true },
-  { group: "profile", rootId: "profileRoot", relativePath: "cordis.yml", kind: "file", optional: true },
-  { group: "profile", rootId: "profileRoot", relativePath: "cordis.patch.yml", kind: "file", optional: true },
-  { group: "profile", rootId: "profileRoot", relativePath: "pnpm-workspace.yaml", kind: "file", optional: true },
-  { group: "prompt", rootId: "dshHome", relativePath: "AGENTS.md", kind: "file", optional: true },
-  { group: "prompt", rootId: "dshHome", relativePath: "prompt-inject.md", kind: "file", optional: true },
-  { group: "prompt", rootId: "agentsHome", relativePath: "AGENTS.md", kind: "file", optional: true },
-  { group: "skills", rootId: "dshHome", relativePath: "skills", kind: "directory", optional: true },
-  { group: "skills", rootId: "agentsHome", relativePath: "skills", kind: "directory", optional: true },
-  { group: "presets", rootId: "dshHome", relativePath: ".agent-presets", kind: "directory", optional: true },
-  { group: "memory", rootId: "dshHome", relativePath: "soul-md", kind: "directory", optional: true },
-  { group: "plugin-settings", rootId: "profileRoot", relativePath: ".dsh-market/state.json", kind: "file", optional: true },
-  { group: "plugin-settings", rootId: "dshHome", relativePath: "storages/mcp_connector.json", kind: "file", optional: true },
-  { group: "plugin-settings", rootId: "dshHome", relativePath: "dsh-windows-mcp.versions.json", kind: "file", optional: true },
-  { group: "plugin-settings", rootId: "dshHome", relativePath: "dsh-startup.json", kind: "file", optional: true }
+  file("profile", "profileRoot", "package.json"),
+  file("profile", "profileRoot", "pnpm-lock.yaml"),
+  file("profile", "profileRoot", "cordis.yml"),
+  file("profile", "profileRoot", "cordis.patch.yml"),
+  file("profile", "profileRoot", "pnpm-workspace.yaml"),
+  file("prompt", "dshHome", "AGENTS.md"),
+  file("prompt", "dshHome", "prompt-inject.md"),
+  file("prompt", "agentsHome", "AGENTS.md"),
+  dir("skills", "dshHome", "skills"),
+  dir("skills", "agentsHome", "skills"),
+  dir("presets", "dshHome", ".agent-presets"),
+  dir("memory", "dshHome", "soul-md"),
+  file("plugin-settings", "profileRoot", ".dsh-market/state.json"),
+  file("plugin-settings", "dshHome", "storages/mcp_connector.json"),
+  file("plugin-settings", "dshHome", "dsh-windows-mcp.versions.json"),
+  file("plugin-settings", "dshHome", "dsh-startup.json")
 ];
 var DEFAULT_DENY_PATH_SEGMENTS = [
   ".git",
@@ -7400,7 +7402,16 @@ var DEFAULT_DENY_PATH_SEGMENTS = [
   "logs",
   "electron",
   "browser-profile",
-  "browser-profiles"
+  "browser-profiles",
+  ".ssh",
+  ".aws",
+  ".gnupg",
+  ".kube",
+  ".docker",
+  ".azure",
+  ".config",
+  "secrets",
+  "credentials"
 ];
 var DEFAULT_DENY_FILE_PATTERNS = [
   /^\.env(\..*)?$/i,
@@ -7446,23 +7457,14 @@ var PLUGIN_DATA_CONFIG_EXTENSIONS = [
   ".xml",
   ".properties"
 ];
+var PLUGIN_DATA_SUFFIXES = new Set(PLUGIN_DATA_CONFIG_EXTENSIONS);
 function isPluginDataConfigFile(name) {
-  if (name.startsWith(".") || name.includes("\\")) return false;
-  const lower = name.toLowerCase();
-  return PLUGIN_DATA_CONFIG_EXTENSIONS.some((extension) => lower.endsWith(extension));
+  const dot = name.lastIndexOf(".");
+  return !name.startsWith(".") && !name.includes("\\") && dot >= 0 && PLUGIN_DATA_SUFFIXES.has(name.slice(dot).toLowerCase());
 }
 var DEFAULT_SYNC_POLICY = {
   mode: "config-and-plugins",
-  enabledGroups: [
-    "profile",
-    "prompt",
-    "skills",
-    "presets",
-    "memory",
-    "plugin-settings",
-    "plugin-data",
-    "local-plugins"
-  ],
+  enabledGroups: ["profile", "prompt", "skills", "presets", "memory", "plugin-settings", "plugin-data", "local-plugins"],
   sources: DEFAULT_CONFIG_SOURCES,
   denyPathSegments: DEFAULT_DENY_PATH_SEGMENTS,
   denyFilePatterns: DEFAULT_DENY_FILE_PATTERNS,
@@ -7473,7 +7475,8 @@ var DEFAULT_SYNC_POLICY = {
 
 // packages/core/src/hash.ts
 import { createHash, randomUUID } from "node:crypto";
-import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, mkdir, open, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 function sha256(data) {
   return createHash("sha256").update(data).digest("hex");
@@ -7495,16 +7498,16 @@ async function pathExists(path) {
     throw error;
   }
 }
-async function atomicWriteFile(filePath, data, mode = 384) {
+async function atomicWriteFile(filePath, data, mode = 384, durable = true) {
   const bytes = typeof data === "string" ? Buffer.from(data, "utf8") : data;
-  const dir = dirname(filePath);
-  await mkdir(dir, { recursive: true });
-  const temp = join(dir, `.${basename(filePath)}.${process.pid}.${randomUUID()}.tmp`);
+  const dir2 = dirname(filePath);
+  await mkdir(dir2, { recursive: true });
+  const temp = join(dir2, `.${basename(filePath)}.${process.pid}.${randomUUID()}.tmp`);
   let handle;
   try {
     handle = await open(temp, "wx", mode);
     await handle.writeFile(bytes);
-    await handle.sync();
+    if (durable) await handle.sync();
     await handle.close();
     handle = void 0;
     await rename(temp, filePath);
@@ -7514,32 +7517,162 @@ async function atomicWriteFile(filePath, data, mode = 384) {
     throw error;
   }
 }
-async function hashRegularFile(path) {
-  let info;
+var NOFOLLOW = typeof constants.O_NOFOLLOW === "number" ? constants.O_NOFOLLOW : 0;
+async function readRegularFile(path) {
+  if (NOFOLLOW === 0) {
+    let info;
+    try {
+      info = await lstat(path);
+    } catch (error) {
+      if (isErrno(error, "ENOENT")) return void 0;
+      throw error;
+    }
+    if (info.isSymbolicLink()) throw new Error(`Symlink is not allowed: ${path}`);
+    if (!info.isFile()) throw new Error(`Not a regular file: ${path}`);
+  }
+  let handle;
   try {
-    info = await lstat(path);
+    handle = await open(path, constants.O_RDONLY | NOFOLLOW);
   } catch (error) {
     if (isErrno(error, "ENOENT")) return void 0;
+    if (NOFOLLOW !== 0 && isErrno(error, "ELOOP")) throw new Error(`Symlink is not allowed: ${path}`);
     throw error;
   }
-  if (info.isSymbolicLink()) throw new Error(`Symlink is not allowed: ${path}`);
-  if (!info.isFile()) throw new Error(`Not a regular file: ${path}`);
-  return sha256(await readFile(path));
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) throw new Error(`Not a regular file: ${path}`);
+    const bytes = await handle.readFile();
+    return { bytes, hash: sha256(bytes) };
+  } finally {
+    await handle.close();
+  }
+}
+async function hashRegularFile(path) {
+  return (await readRegularFile(path))?.hash;
 }
 function createFsProbe() {
-  return {
-    hashOf(input) {
-      return hashRegularFile(input.absolutePath);
-    }
-  };
+  return { hashOf: (input) => hashRegularFile(input.absolutePath) };
 }
 
 // packages/core/src/scan.ts
-import { lstat as lstat2, readdir, readFile as readFile2 } from "node:fs/promises";
+import { lstat as lstat2, readdir, readFile } from "node:fs/promises";
 import { dirname as dirname3, join as join2, resolve as resolve3 } from "node:path";
 
+// packages/core/src/async.ts
+import { availableParallelism } from "node:os";
+var IO_CONCURRENCY = Math.max(8, Math.min(32, availableParallelism() * 2));
+async function mapLimit(items, limit, task) {
+  const results = new Array(items.length);
+  let next = 0;
+  let failure;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < items.length) {
+      const index = next++;
+      try {
+        results[index] = await task(items[index], index);
+      } catch (error) {
+        if (!failed) {
+          failed = true;
+          failure = error;
+        }
+        return;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker));
+  if (failed) throw failure;
+  return results;
+}
+
+// packages/core/src/fs-safety.ts
+import { realpath, stat } from "node:fs/promises";
+import { dirname as dirname2, isAbsolute, relative, resolve, sep } from "node:path";
+function isPathWithin(rootPath, targetPath) {
+  const rel = relative(resolve(rootPath), resolve(targetPath));
+  return rel === "" || rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+function errnoMessage(code, path) {
+  return new Error(`${code}: ${path}`);
+}
+var PathSafety = class {
+  #rootReals = /* @__PURE__ */ new Map();
+  #dirReals = /* @__PURE__ */ new Map();
+  #existingDirs = /* @__PURE__ */ new Set();
+  #cache(map, key, load) {
+    const existing = map.get(key);
+    if (existing !== void 0) return existing;
+    const value = load().catch((error) => {
+      if (map.get(key) === value) map.delete(key);
+      throw error;
+    });
+    map.set(key, value);
+    return value;
+  }
+  rootReal(rootPath) {
+    const rootAbs = resolve(rootPath);
+    return this.#cache(this.#rootReals, rootAbs, async () => {
+      try {
+        const info = await stat(rootAbs);
+        if (!info.isDirectory()) throw errnoMessage("ROOT_NOT_A_DIRECTORY", rootAbs);
+        const real = await realpath(rootAbs);
+        this.#dirReals.set(rootAbs, Promise.resolve(real));
+        this.#existingDirs.add(rootAbs);
+        return real;
+      } catch (error) {
+        if (isErrno(error, "ENOENT")) throw errnoMessage("ROOT_NOT_FOUND", rootAbs);
+        throw error;
+      }
+    });
+  }
+  #directoryReal(dir2) {
+    return this.#cache(this.#dirReals, dir2, async () => {
+      let cursor = dir2;
+      for (let depth = 0; depth < 256; depth += 1) {
+        try {
+          const info = await stat(cursor);
+          if (!info.isDirectory()) throw errnoMessage("NOT_A_DIRECTORY", cursor);
+          if (cursor === dir2) this.#existingDirs.add(dir2);
+          return await realpath(cursor);
+        } catch (error) {
+          if (!isErrno(error, "ENOENT")) throw error;
+          const parent = dirname2(cursor);
+          if (parent === cursor) throw errnoMessage("ROOT_NOT_FOUND", cursor);
+          cursor = parent;
+        }
+      }
+      throw errnoMessage("PATH_TOO_DEEP", dir2);
+    });
+  }
+  async assertParent(rootPath, targetPath) {
+    const rootAbs = resolve(rootPath);
+    const targetAbs = resolve(targetPath);
+    if (targetAbs === rootAbs || !isPathWithin(rootAbs, targetAbs)) {
+      throw new Error(`SYMLINK_ESCAPE: ${targetPath} is outside root ${rootPath}`);
+    }
+    const [rootReal, parentReal] = await Promise.all([
+      this.rootReal(rootAbs),
+      this.#directoryReal(dirname2(targetAbs))
+    ]);
+    if (!isPathWithin(rootReal, parentReal)) {
+      throw new Error(`SYMLINK_ESCAPE: ${targetPath} resolves outside ${rootAbs}`);
+    }
+  }
+  remember(dir2, realPath) {
+    const normalized = resolve(dir2);
+    this.#dirReals.set(normalized, Promise.resolve(realPath));
+    this.#existingDirs.add(normalized);
+  }
+  knowsDirectory(dir2) {
+    return this.#existingDirs.has(resolve(dir2));
+  }
+};
+async function assertParentWithinRoot(rootPath, targetPath) {
+  await new PathSafety().assertParent(rootPath, targetPath);
+}
+
 // packages/core/src/path-mapper.ts
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { resolve as resolve2 } from "node:path";
 
 // packages/core/src/ids.ts
 var PORTABLE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/;
@@ -7562,119 +7695,71 @@ function invalid(message) {
 }
 function canonicalizeRelativePath(input) {
   if (typeof input !== "string" || input.length === 0) return invalid("path must be a non-empty string");
-  const slashed = input.replace(/\\/g, "/");
+  const slashed = input.includes("\\") ? input.replaceAll("\\", "/") : input;
   if (slashed.startsWith("/")) return invalid("absolute paths are not allowed");
   if (WINDOWS_DRIVE.test(slashed)) return invalid("drive-qualified paths are not allowed");
   const segments = slashed.split("/");
   for (const segment of segments) {
     if (segment.length === 0) return invalid("empty path segments are not allowed");
-    if (segment === "." || segment === "..") {
-      return invalid('relative segments "." and ".." are not allowed');
-    }
-    if (INVALID_SEGMENT_CHAR.test(segment)) {
-      return invalid("path contains characters unsupported across platforms");
-    }
-    if (segment.endsWith(".") || segment.endsWith(" ")) {
-      return invalid("path segments must not end with a dot or a space");
-    }
-    if (WINDOWS_RESERVED_NAME.test(segment)) {
-      return invalid("path contains a Windows reserved device name");
-    }
+    if (segment === "." || segment === "..") return invalid('relative segments "." and ".." are not allowed');
+    if (INVALID_SEGMENT_CHAR.test(segment)) return invalid("path contains characters unsupported across platforms");
+    if (segment.endsWith(".") || segment.endsWith(" ")) return invalid("path segments must not end with a dot or a space");
+    if (WINDOWS_RESERVED_NAME.test(segment)) return invalid("path contains a Windows reserved device name");
   }
   return { ok: true, path: segments.join("/") };
 }
 var RootResolver = class {
   #roots = /* @__PURE__ */ new Map();
+  #rootList = [];
+  #rootAbs = /* @__PURE__ */ new Map();
   constructor(mappings) {
     for (const mapping of mappings) {
-      if (!isValidPortableId(mapping.id)) {
-        throw new Error(`Invalid root id: ${mapping.id}`);
-      }
-      if (this.#roots.has(mapping.id)) {
-        throw new Error(`Duplicate root id: ${mapping.id}`);
-      }
+      if (!isValidPortableId(mapping.id)) throw new Error(`Invalid root id: ${mapping.id}`);
+      if (this.#roots.has(mapping.id)) throw new Error(`Duplicate root id: ${mapping.id}`);
       this.#roots.set(mapping.id, mapping);
+      this.#rootList.push(mapping);
+      this.#rootAbs.set(mapping.id, resolve2(mapping.path));
     }
   }
   resolve(rootId, relativePath) {
     const rel = canonicalizeRelativePath(relativePath);
-    if (!rel.ok) {
-      return {
-        ok: false,
-        code: rel.code,
-        message: rel.message,
-        rootId,
-        relativePath
-      };
-    }
+    if (!rel.ok) return { ok: false, code: rel.code, message: rel.message, rootId, relativePath };
     const root = this.#roots.get(rootId);
     if (root === void 0 || root.path.trim().length === 0) {
-      return {
-        ok: false,
-        code: "ROOT_UNMAPPED",
-        message: `Root "${rootId}" is not mapped on this machine.`,
-        rootId,
-        relativePath: rel.path
-      };
+      return { ok: false, code: "ROOT_UNMAPPED", message: `Root "${rootId}" is not mapped on this machine.`, rootId, relativePath: rel.path };
     }
     if (!root.confirmed) {
-      return {
-        ok: false,
-        code: "ROOT_UNCONFIRMED",
-        message: `Root "${rootId}" is mapped but has not been confirmed.`,
-        rootId,
-        relativePath: rel.path
-      };
-    }
-    const rootAbs = resolve(root.path);
-    const targetAbs = resolve(rootAbs, ...rel.path.split("/"));
-    const back = relative(rootAbs, targetAbs);
-    const escaped = back === "" || back === ".." || back.startsWith(`..${sep}`) || isAbsolute(back);
-    if (escaped) {
-      return {
-        ok: false,
-        code: "PATH_ESCAPE",
-        message: `Resolved path escapes root "${rootId}".`,
-        rootId,
-        relativePath: rel.path
-      };
+      return { ok: false, code: "ROOT_UNCONFIRMED", message: `Root "${rootId}" is mapped but has not been confirmed.`, rootId, relativePath: rel.path };
     }
     return {
       ok: true,
       root,
       relativePath: rel.path,
-      absolutePath: targetAbs
+      absolutePath: resolve2(this.#rootAbs.get(rootId), ...rel.path.split("/"))
     };
   }
   getRoots() {
-    return [...this.#roots.values()];
+    return this.#rootList;
+  }
+  getRoot(rootId) {
+    return this.#roots.get(rootId);
   }
 };
 
 // packages/core/src/manifest.ts
 var SHA256_PATTERN = /^[0-9a-f]{64}$/;
 var SYNC_MODES = ["config-only", "config-and-plugins", "full-migration"];
-function compareStrings(a, b) {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-function isRecord(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function isSyncMode(value) {
-  return typeof value === "string" && SYNC_MODES.includes(value);
-}
-function isNonEmptyString(value) {
-  return typeof value === "string" && value.length > 0;
-}
+var compareStrings = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isNonEmptyString = (value) => typeof value === "string" && value.length > 0;
+var isSyncMode = (value) => typeof value === "string" && SYNC_MODES.includes(value);
 function createFileEntry(input) {
   const rel = canonicalizeRelativePath(input.relativePath);
   if (!rel.ok) throw new Error(`Invalid relative path: ${rel.message}`);
   if (!isValidPortableId(input.group)) throw new Error(`Invalid group id: ${input.group}`);
   if (!isValidPortableId(input.rootId)) throw new Error(`Invalid root id: ${input.rootId}`);
   if (!SHA256_PATTERN.test(input.hash)) throw new Error("File hash must be 64 lowercase hex characters");
-  if (!Number.isSafeInteger(input.size) || input.size < 0) {
-    throw new Error("File size must be a non-negative safe integer");
-  }
+  if (!Number.isSafeInteger(input.size) || input.size < 0) throw new Error("File size must be a non-negative safe integer");
   return Object.freeze({
     id: fileEntryId(input.group, input.rootId, rel.path),
     group: input.group,
@@ -7685,10 +7770,7 @@ function createFileEntry(input) {
   });
 }
 function collectManifestFiles(manifest) {
-  const files = Object.values(manifest.groups).flatMap((group) => group.files);
-  return [...files].sort((a, b) => {
-    return compareStrings(targetKey(a.rootId, a.relativePath), targetKey(b.rootId, b.relativePath));
-  });
+  return Object.values(manifest.groups).flatMap((group) => group.files).map((file2) => ({ file: file2, key: targetKey(file2.rootId, file2.relativePath) })).sort((a, b) => compareStrings(a.key, b.key)).map((item) => item.file);
 }
 function createManifest(input) {
   if (!isNonEmptyString(input.engineVersion)) throw new Error("engineVersion is required");
@@ -7696,11 +7778,10 @@ function createManifest(input) {
   if (!isNonEmptyString(input.snapshotId)) throw new Error("snapshotId is required");
   if (!isNonEmptyString(input.createdAt)) throw new Error("createdAt is required");
   if (!isSyncMode(input.mode)) throw new Error(`Unsupported sync mode: ${String(input.mode)}`);
-  if (input.warnings !== void 0) {
-    for (const warning of input.warnings) {
-      if (!isNonEmptyString(warning.code) || typeof warning.target !== "string" || typeof warning.message !== "string") {
-        throw new Error("warnings must contain { code, target, message } entries");
-      }
+  if (input.generation !== void 0 && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(input.generation)) throw new Error("Invalid snapshot generation");
+  for (const warning of input.warnings ?? []) {
+    if (!isNonEmptyString(warning.code) || typeof warning.target !== "string" || typeof warning.message !== "string") {
+      throw new Error("warnings must contain { code, target, message } entries");
     }
   }
   const seenTargets = /* @__PURE__ */ new Set();
@@ -7710,50 +7791,34 @@ function createManifest(input) {
     if (!isValidPortableId(groupName)) throw new Error(`Invalid group id: ${groupName}`);
     const sourceGroup = input.groups[groupName];
     if (sourceGroup === void 0) continue;
-    const files = [...sourceGroup.files].map((file) => {
-      if (file.group !== groupName) {
-        throw new Error(`File ${file.id} belongs to ${file.group}, not ${groupName}`);
-      }
-      const normalized = createFileEntry({
-        group: file.group,
-        rootId: file.rootId,
-        relativePath: file.relativePath,
-        hash: file.hash,
-        size: file.size
-      });
-      if (normalized.id !== file.id) {
-        throw new Error(`File id does not match its identity: ${file.id}`);
-      }
+    const decorated = sourceGroup.files.map((file2) => {
+      if (file2.group !== groupName) throw new Error(`File ${file2.id} belongs to ${file2.group}, not ${groupName}`);
+      const normalized = createFileEntry(file2);
+      if (normalized.id !== file2.id) throw new Error(`File id does not match its identity: ${file2.id}`);
       const key = targetKey(normalized.rootId, normalized.relativePath);
       if (seenTargets.has(key)) throw new Error(`Duplicate target path: ${key}`);
       seenTargets.add(key);
       usedRoots.add(normalized.rootId);
-      return normalized;
-    }).sort((a, b) => {
-      return compareStrings(targetKey(a.rootId, a.relativePath), targetKey(b.rootId, b.relativePath));
+      return { file: normalized, key };
     });
-    groups[groupName] = Object.freeze({
-      enabled: sourceGroup.enabled,
-      files: Object.freeze(files)
-    });
+    decorated.sort((a, b) => compareStrings(a.key, b.key));
+    groups[groupName] = Object.freeze({ enabled: sourceGroup.enabled, files: Object.freeze(decorated.map((item) => item.file)) });
   }
   const rootsUsed = [.../* @__PURE__ */ new Set([...input.rootsUsed ?? [], ...usedRoots])].sort(compareStrings);
-  if (rootsUsed.some((rootId) => !isValidPortableId(rootId))) {
-    throw new Error("rootsUsed contains an invalid root id");
-  }
-  const manifest = {
+  if (rootsUsed.some((rootId) => !isValidPortableId(rootId))) throw new Error("rootsUsed contains an invalid root id");
+  return Object.freeze({
     schemaVersion: MANIFEST_SCHEMA_VERSION,
     engineVersion: input.engineVersion,
     sourceMachineId: input.sourceMachineId,
     snapshotId: input.snapshotId,
     createdAt: input.createdAt,
     mode: input.mode,
+    ...input.generation === void 0 ? {} : { generation: input.generation },
     rootsUsed,
     groups: Object.freeze(groups),
     ...input.workspaces === void 0 ? {} : { workspaces: [...input.workspaces] },
     ...input.warnings === void 0 ? {} : { warnings: [...input.warnings] }
-  };
-  return Object.freeze(manifest);
+  });
 }
 function readFileEntry(value, groupName, where, errors) {
   if (!isRecord(value)) {
@@ -7808,43 +7873,37 @@ function readFileEntry(value, groupName, where, errors) {
 function validateManifest(value) {
   const errors = [];
   if (!isRecord(value)) return { ok: false, errors: ["manifest must be an object"] };
-  if (value.schemaVersion !== MANIFEST_SCHEMA_VERSION) {
-    errors.push(`schemaVersion must be ${MANIFEST_SCHEMA_VERSION}`);
+  if (value.schemaVersion !== MANIFEST_SCHEMA_VERSION) errors.push(`schemaVersion must be ${MANIFEST_SCHEMA_VERSION}`);
+  for (const field of ["engineVersion", "sourceMachineId", "snapshotId", "createdAt"]) {
+    if (!isNonEmptyString(value[field])) errors.push(`${field} must be a non-empty string`);
   }
-  if (!isNonEmptyString(value.engineVersion)) errors.push("engineVersion must be a non-empty string");
-  if (!isNonEmptyString(value.sourceMachineId)) errors.push("sourceMachineId must be a non-empty string");
-  if (!isNonEmptyString(value.snapshotId)) errors.push("snapshotId must be a non-empty string");
-  if (!isNonEmptyString(value.createdAt)) errors.push("createdAt must be a non-empty string");
   if (!isSyncMode(value.mode)) errors.push(`mode must be one of: ${SYNC_MODES.join(", ")}`);
+  if (value.generation !== void 0 && (typeof value.generation !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value.generation))) {
+    errors.push("generation must be a valid identifier when present");
+  }
   if (!Array.isArray(value.rootsUsed) || value.rootsUsed.some((rootId) => !isNonEmptyString(rootId) || !isValidPortableId(rootId))) {
     errors.push("rootsUsed must be an array of valid root ids");
   }
   const seenTargets = /* @__PURE__ */ new Set();
   const seenRoots = /* @__PURE__ */ new Set();
-  if (!isRecord(value.groups)) {
-    errors.push("groups must be an object");
-  } else {
+  if (!isRecord(value.groups)) errors.push("groups must be an object");
+  else {
     for (const [groupName, groupValue] of Object.entries(value.groups)) {
-      if (!isValidPortableId(groupName)) {
-        errors.push(`groups.${groupName}: invalid group id`);
-      }
+      if (!isValidPortableId(groupName)) errors.push(`groups.${groupName}: invalid group id`);
       if (!isRecord(groupValue)) {
         errors.push(`groups.${groupName} must be an object`);
         continue;
       }
-      if (typeof groupValue.enabled !== "boolean") {
-        errors.push(`groups.${groupName}.enabled must be a boolean`);
-      }
+      if (typeof groupValue.enabled !== "boolean") errors.push(`groups.${groupName}.enabled must be a boolean`);
       if (!Array.isArray(groupValue.files)) {
         errors.push(`groups.${groupName}.files must be an array`);
         continue;
       }
-      groupValue.files.forEach((file, index) => {
-        const where = `groups.${groupName}.files[${index}]`;
-        const checked = readFileEntry(file, groupName, where, errors);
+      groupValue.files.forEach((file2, index) => {
+        const checked = readFileEntry(file2, groupName, `groups.${groupName}.files[${index}]`, errors);
         if (checked === void 0) return;
         const key = targetKey(checked.rootId, checked.relativePath);
-        if (seenTargets.has(key)) errors.push(`${where}: duplicate target path ${key}`);
+        if (seenTargets.has(key)) errors.push(`groups.${groupName}.files[${index}]: duplicate target path ${key}`);
         seenTargets.add(key);
         seenRoots.add(checked.rootId);
       });
@@ -7852,31 +7911,23 @@ function validateManifest(value) {
   }
   if (Array.isArray(value.rootsUsed)) {
     const declaredRoots = new Set(value.rootsUsed.filter(isNonEmptyString));
-    for (const usedRoot of seenRoots) {
-      if (!declaredRoots.has(usedRoot)) errors.push(`rootsUsed is missing ${usedRoot}`);
-    }
+    for (const usedRoot of seenRoots) if (!declaredRoots.has(usedRoot)) errors.push(`rootsUsed is missing ${usedRoot}`);
   }
-  if (value.workspaces !== void 0 && !Array.isArray(value.workspaces)) {
-    errors.push("workspaces must be an array when present");
-  }
+  if (value.workspaces !== void 0 && !Array.isArray(value.workspaces)) errors.push("workspaces must be an array when present");
   if (value.warnings !== void 0) {
-    if (!Array.isArray(value.warnings)) {
-      errors.push("warnings must be an array when present");
-    } else {
-      value.warnings.forEach((warning, index) => {
-        const where = `warnings[${index}]`;
-        if (!isRecord(warning)) {
-          errors.push(`${where} must be an object`);
-          return;
-        }
-        if (!isNonEmptyString(warning.code)) errors.push(`${where}.code must be a non-empty string`);
-        if (typeof warning.target !== "string") errors.push(`${where}.target must be a string`);
-        if (typeof warning.message !== "string") errors.push(`${where}.message must be a string`);
-      });
-    }
+    if (!Array.isArray(value.warnings)) errors.push("warnings must be an array when present");
+    else value.warnings.forEach((warning, index) => {
+      const where = `warnings[${index}]`;
+      if (!isRecord(warning)) {
+        errors.push(`${where} must be an object`);
+        return;
+      }
+      if (!isNonEmptyString(warning.code)) errors.push(`${where}.code must be a non-empty string`);
+      if (typeof warning.target !== "string") errors.push(`${where}.target must be a string`);
+      if (typeof warning.message !== "string") errors.push(`${where}.message must be a string`);
+    });
   }
-  if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, manifest: value };
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, manifest: value };
 }
 function parseManifest(text) {
   let value;
@@ -7894,56 +7945,10 @@ function serializeManifest(manifest) {
 `;
 }
 
-// packages/core/src/fs-safety.ts
-import { realpath, stat } from "node:fs/promises";
-import { dirname as dirname2, isAbsolute as isAbsolute2, relative as relative2, resolve as resolve2, sep as sep2 } from "node:path";
-function isPathWithin(rootPath, targetPath) {
-  const rootAbs = resolve2(rootPath);
-  const targetAbs = resolve2(targetPath);
-  const rel = relative2(rootAbs, targetAbs);
-  return rel === "" || rel !== ".." && !rel.startsWith(`..${sep2}`) && !isAbsolute2(rel);
-}
-async function assertParentWithinRoot(rootPath, targetPath) {
-  const rootAbs = resolve2(rootPath);
-  const targetAbs = resolve2(targetPath);
-  if (targetAbs === rootAbs || !isPathWithin(rootAbs, targetAbs)) {
-    throw new Error(`SYMLINK_ESCAPE: ${targetPath} is outside root ${rootPath}`);
-  }
-  let rootReal;
-  try {
-    const rootInfo = await stat(rootAbs);
-    if (!rootInfo.isDirectory()) throw new Error(`ROOT_NOT_A_DIRECTORY: ${rootAbs}`);
-    rootReal = await realpath(rootAbs);
-  } catch (error) {
-    if (isErrno(error, "ENOENT")) throw new Error(`ROOT_NOT_FOUND: ${rootAbs}`);
-    throw error;
-  }
-  let cursor = dirname2(targetAbs);
-  for (let depth = 0; depth < 256; depth += 1) {
-    try {
-      const info = await stat(cursor);
-      if (!info.isDirectory()) throw new Error(`NOT_A_DIRECTORY: ${cursor}`);
-      break;
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        const parent = dirname2(cursor);
-        if (parent === cursor) throw new Error(`ROOT_NOT_FOUND: ${rootAbs}`);
-        cursor = parent;
-        continue;
-      }
-      throw error;
-    }
-  }
-  const ancestorReal = await realpath(cursor);
-  if (!isPathWithin(rootReal, ancestorReal)) {
-    throw new Error(`SYMLINK_ESCAPE: ${targetPath} resolves outside ${rootAbs}`);
-  }
-}
-
 // packages/core/src/secret.ts
 import { extname } from "node:path";
-var STRUCTURED_EXTENSIONS = /* @__PURE__ */ new Set([".json", ".jsonc", ".yml", ".yaml", ".toml", ".ini", ".conf"]);
-var SECRET_LINE = /["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|private[_-]?key|authorization)["']?\s*[:=]\s*["']?(?:Bearer\s+)?[A-Za-z0-9_\-./+=]{12,}/i;
+var STRUCTURED_EXTENSIONS = /* @__PURE__ */ new Set([".json", ".jsonc", ".yml", ".yaml", ".toml", ".ini", ".conf", ".cfg", ".xml", ".properties"]);
+var SECRET_LINE = /["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|session[_-]?token|client[_-]?secret|token|secret|password|passwd|private[_-]?key|authorization)["']?\s*[:=]\s*["']?(?:Bearer\s+)?[A-Za-z0-9_\-./+=]{8,}/i;
 function isStructuredConfigPath(relativePath) {
   return STRUCTURED_EXTENSIONS.has(extname(relativePath).toLowerCase());
 }
@@ -7954,101 +7959,96 @@ function looksLikeSecretConfig(relativePath, bytes) {
 }
 
 // packages/core/src/scan.ts
-function compareStrings2(a, b) {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-function isDeniedPath(relativePath, policy) {
-  const segments = relativePath.split("/");
-  const deniedSegments = (policy.denyPathSegments ?? DEFAULT_DENY_PATH_SEGMENTS).map((segment) => segment.toLowerCase());
-  for (const segment of segments) {
-    if (deniedSegments.includes(segment.toLowerCase())) {
-      return `segment "${segment}" is on the denylist`;
-    }
-  }
-  const fileName = segments[segments.length - 1] ?? "";
+var compareStrings2 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+var issue = (code, target, message) => ({ code, target, message });
+function createDenyChecker(policy) {
+  const segments = new Set((policy.denyPathSegments ?? DEFAULT_DENY_PATH_SEGMENTS).map((item) => item.toLowerCase()));
   const patterns = policy.denyFilePatterns ?? DEFAULT_DENY_FILE_PATTERNS;
-  for (const pattern of patterns) {
-    if (pattern.test(fileName)) return `file "${fileName}" is on the denylist`;
-  }
-  return void 0;
-}
-function issue(code, target, message) {
-  return { code, target, message };
+  return (relativePath) => {
+    const parts = relativePath.split("/");
+    for (const segment of parts) if (segments.has(segment.toLowerCase())) return `segment "${segment}" is on the denylist`;
+    const fileName = parts[parts.length - 1] ?? "";
+    for (const pattern of patterns) if (pattern.test(fileName)) return `file "${fileName}" is on the denylist`;
+    return void 0;
+  };
 }
 async function scanConfig(options) {
   const { policy } = options;
   const resolver = new RootResolver(options.roots);
+  const safety = new PathSafety();
+  const deny = createDenyChecker(policy);
   const warnings = [];
-  const blobs = /* @__PURE__ */ new Map();
-  const filesByGroup = /* @__PURE__ */ new Map();
-  const seenTargets = /* @__PURE__ */ new Set();
-  const maxFileBytes = policy.maxFileBytes;
+  const candidates = [];
+  const directoryTasks = [];
   const enabledGroups = [...new Set(policy.enabledGroups)];
-  for (const group of enabledGroups) filesByGroup.set(group, []);
+  const filesByGroup = new Map(enabledGroups.map((group) => [group, []]));
+  const maxFileBytes = policy.maxFileBytes;
   if (policy.mode !== "config-only" && policy.mode !== "config-and-plugins") {
-    warnings.push(issue(
-      "UNSUPPORTED_MODE",
-      "manifest",
-      `Mode "${policy.mode}" is scanned for inspection, but only config-only and config-and-plugins manifests can be applied.`
-    ));
+    warnings.push(issue("UNSUPPORTED_MODE", "manifest", `Mode "${policy.mode}" is scanned for inspection, but only config-only and config-and-plugins manifests can be applied.`));
   }
+  const warn = (source, relativePath, code, message) => {
+    warnings.push(issue(code, `${source.group}|${source.rootId}|${relativePath}`, message));
+  };
   const contentOverrides = /* @__PURE__ */ new Map();
   const linkedPlugins = [];
   const localPluginsEnabled = policy.captureLinkedPlugins !== false && enabledGroups.includes("local-plugins");
   if (localPluginsEnabled || policy.includePlugins !== void 0 || policy.includeLocalPlugins !== void 0) {
-    const packageResolved = resolver.resolve("profileRoot", "package.json");
-    if (packageResolved.ok) {
+    const resolved = resolver.resolve("profileRoot", "package.json");
+    if (resolved.ok) {
       try {
-        const packageJson = JSON.parse(await readFile2(packageResolved.absolutePath, "utf8"));
+        const packageJson = JSON.parse(await readFile(resolved.absolutePath, "utf8"));
         const dependencies = packageJson.dependencies;
         if (dependencies !== null && typeof dependencies === "object" && !Array.isArray(dependencies)) {
           const originalNames = new Set(Object.keys(dependencies));
           const includePlugins = policy.includePlugins === void 0 ? void 0 : new Set(policy.includePlugins);
           const includeLocal = policy.includeLocalPlugins === void 0 ? void 0 : new Set(policy.includeLocalPlugins);
           let changed = false;
-          for (const [name, spec] of Object.entries(dependencies)) {
-            if (includePlugins !== void 0 && !includePlugins.has(name)) {
-              delete dependencies[name];
-              changed = true;
-              continue;
-            }
-            if (typeof spec !== "string" || !spec.startsWith("link:")) continue;
-            if (!localPluginsEnabled || includeLocal !== void 0 && !includeLocal.has(name)) {
-              delete dependencies[name];
-              changed = true;
-              continue;
-            }
+          const inspected = await mapLimit(Object.entries(dependencies), IO_CONCURRENCY, async ([name, spec]) => {
+            const invalid2 = (message) => ({
+              name,
+              remove: false,
+              changed: false,
+              warning: issue("LINKED_PLUGIN_INVALID", `local-plugins|dshHome|local-plugin-sources/${name}`, message)
+            });
+            if (includePlugins !== void 0 && !includePlugins.has(name)) return { name, remove: true, changed: true };
+            if (typeof spec !== "string" || !spec.startsWith("link:")) return { name, remove: false, changed: false };
+            if (!localPluginsEnabled || includeLocal !== void 0 && !includeLocal.has(name)) return { name, remove: true, changed: true };
             const target = spec.slice("link:".length).trim();
-            if (target.length === 0) continue;
-            const pluginPath = resolve3(dirname3(packageResolved.absolutePath), target);
+            if (target.length === 0) return { name, remove: false, changed: false };
+            const pluginPath = resolve3(dirname3(resolved.absolutePath), target);
             let info;
             try {
               info = await lstat2(pluginPath);
             } catch (error) {
-              if (isErrno(error, "ENOENT")) {
-                warnings.push(issue(
-                  "LINKED_PLUGIN_MISSING",
-                  `local-plugins|dshHome|local-plugin-sources/${name}`,
-                  `Linked plugin source does not exist: ${pluginPath}`
-                ));
-                continue;
-              }
+              if (!isErrno(error, "ENOENT")) throw error;
+              return {
+                name,
+                remove: false,
+                changed: false,
+                warning: issue("LINKED_PLUGIN_MISSING", `local-plugins|dshHome|local-plugin-sources/${name}`, `Linked plugin source does not exist: ${pluginPath}`)
+              };
+            }
+            if (info.isSymbolicLink() || !info.isDirectory()) return invalid2(`Linked plugin source is not a regular directory: ${pluginPath}`);
+            try {
+              const pluginPackage = JSON.parse(await readFile(join2(pluginPath, "package.json"), "utf8"));
+              if (pluginPackage.name !== name) return invalid2(`Linked plugin package name does not match dependency "${name}": ${pluginPath}`);
+            } catch (error) {
+              if (error instanceof SyntaxError || isErrno(error, "ENOENT")) return invalid2(`Linked plugin source has no valid package.json: ${pluginPath}`);
               throw error;
             }
-            if (info.isSymbolicLink() || !info.isDirectory()) {
-              warnings.push(issue(
-                "LINKED_PLUGIN_INVALID",
-                `local-plugins|dshHome|local-plugin-sources/${name}`,
-                `Linked plugin source is not a regular directory: ${pluginPath}`
-              ));
-              continue;
-            }
-            linkedPlugins.push({ name, path: pluginPath });
             const portable = `link:../../local-plugin-sources/${name}`;
-            if (spec !== portable) {
-              dependencies[name] = portable;
+            return { name, remove: false, changed: spec !== portable, linkedPath: pluginPath, portable };
+          });
+          for (const item of inspected) {
+            if (item.remove) {
+              delete dependencies[item.name];
               changed = true;
+            } else if (item.linkedPath !== void 0) {
+              dependencies[item.name] = item.portable;
+              linkedPlugins.push({ name: item.name, path: item.linkedPath });
             }
+            if (item.changed) changed = true;
+            if (item.warning !== void 0) warnings.push(item.warning);
           }
           const profile = packageJson.dsh?.profile;
           if (profile !== void 0 && Array.isArray(profile.bundles)) {
@@ -8059,303 +8059,228 @@ async function scanConfig(options) {
               changed = true;
             }
           }
-          if (changed) {
-            contentOverrides.set(
-              packageResolved.absolutePath,
-              Buffer.from(`${JSON.stringify(packageJson, null, 2)}
-`, "utf8")
-            );
-          }
+          if (changed) contentOverrides.set(resolved.absolutePath, Buffer.from(`${JSON.stringify(packageJson, null, 2)}
+`, "utf8"));
         }
       } catch (error) {
         if (!isErrno(error, "ENOENT")) {
-          warnings.push(issue(
-            "PACKAGE_JSON_INVALID",
-            "local-plugins|dshHome|local-plugin-sources",
-            `Cannot inspect profile package.json for linked plugins: ${error instanceof Error ? error.message : String(error)}`
-          ));
+          warnings.push(issue("PACKAGE_JSON_INVALID", "local-plugins|dshHome|local-plugin-sources", `Cannot inspect profile package.json for linked plugins: ${error instanceof Error ? error.message : String(error)}`));
         }
       }
     }
   }
-  const warn = (source, relativePath, code, message) => {
-    warnings.push(issue(code, `${source.group}|${source.rootId}|${relativePath}`, message));
-  };
-  const addFile = async (source, relativePath, absolutePath) => {
-    const denied = isDeniedPath(relativePath, policy);
-    if (denied !== void 0) {
-      warn(source, relativePath, "DENIED_PATH", denied);
-      return;
-    }
-    let info;
-    try {
-      info = await lstat2(absolutePath);
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        if (!source.optional) warn(source, relativePath, "SOURCE_MISSING", "Source disappeared during scan.");
-        return;
-      }
-      throw error;
-    }
-    if (info.isSymbolicLink()) {
-      warn(source, relativePath, "SYMLINK_SKIPPED", "Symbolic links are not followed.");
-      return;
-    }
-    if (!info.isFile()) {
-      warn(source, relativePath, "NOT_A_FILE", "Source is not a regular file.");
-      return;
-    }
-    if (maxFileBytes !== void 0 && info.size > maxFileBytes) {
-      warn(source, relativePath, "FILE_TOO_LARGE", `File size ${info.size} exceeds limit ${maxFileBytes}.`);
-      return;
-    }
-    const target = targetKey(source.rootId, relativePath);
-    if (seenTargets.has(target)) {
-      warn(source, relativePath, "DUPLICATE_SOURCE", "Another source already produced this target path.");
-      return;
-    }
-    const bytes = contentOverrides.get(absolutePath) ?? await readFile2(absolutePath);
-    if (policy.scanContentForSecrets !== false && looksLikeSecretConfig(relativePath, bytes)) {
-      warn(source, relativePath, "POSSIBLE_SECRET", "Structured config appears to contain a literal credential; skipped.");
-      return;
-    }
-    if (maxFileBytes !== void 0 && bytes.byteLength > maxFileBytes) {
-      warn(source, relativePath, "FILE_TOO_LARGE", `File size ${bytes.byteLength} exceeds limit ${maxFileBytes}.`);
-      return;
-    }
-    const hash = sha256(bytes);
-    let entry;
-    try {
-      entry = createFileEntry({
-        group: source.group,
-        rootId: source.rootId,
-        relativePath,
-        hash,
-        size: bytes.byteLength
+  const walkDirectories = async (initial) => {
+    let frontier = [...initial];
+    while (frontier.length > 0) {
+      const next = [];
+      await mapLimit(frontier, IO_CONCURRENCY, async (task) => {
+        let entries;
+        try {
+          entries = await readdir(task.absolutePath, { withFileTypes: true });
+        } catch (error) {
+          if (isErrno(error, "ENOENT")) {
+            if (!task.source.optional) warn(task.source, task.prefix, "SOURCE_MISSING", "Directory does not exist.");
+            return;
+          }
+          throw error;
+        }
+        entries.sort((a, b) => compareStrings2(a.name, b.name));
+        for (const entry of entries) {
+          if (entry.name.includes("\\")) {
+            warn(task.source, `${task.prefix}/${entry.name}`, "INVALID_PATH", "Backslashes are not allowed in scanned file names.");
+            continue;
+          }
+          const relativePath = `${task.prefix}/${entry.name}`;
+          const denied = deny(relativePath);
+          if (denied !== void 0) {
+            warn(task.source, relativePath, "DENIED_PATH", denied);
+            continue;
+          }
+          const absolutePath = join2(task.absolutePath, entry.name);
+          if (entry.isSymbolicLink()) {
+            warn(task.source, relativePath, "SYMLINK_SKIPPED", "Symbolic links are not followed.");
+            continue;
+          }
+          if (entry.isDirectory()) next.push({ source: task.source, absolutePath, prefix: relativePath });
+          else if (entry.isFile()) candidates.push({ source: task.source, relativePath, absolutePath });
+        }
       });
-    } catch (error) {
-      warn(source, relativePath, "INVALID_PATH", error instanceof Error ? error.message : String(error));
-      return;
-    }
-    const groupFiles = filesByGroup.get(source.group);
-    if (groupFiles === void 0) {
-      warn(source, relativePath, "GROUP_DISABLED", `Group "${source.group}" is not enabled.`);
-      return;
-    }
-    seenTargets.add(target);
-    groupFiles.push(entry);
-    blobs.set(hash, bytes);
-  };
-  const walkDirectory = async (source, directoryAbs, relativePrefix) => {
-    let entries;
-    try {
-      entries = await readdir(directoryAbs, { withFileTypes: true });
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        if (!source.optional) warn(source, relativePrefix, "SOURCE_MISSING", "Directory does not exist.");
-        return;
-      }
-      throw error;
-    }
-    entries.sort((a, b) => compareStrings2(a.name, b.name));
-    for (const entry of entries) {
-      if (entry.name.includes("\\")) {
-        warn(source, `${relativePrefix}/${entry.name}`, "INVALID_PATH", "Backslashes are not allowed in scanned file names.");
-        continue;
-      }
-      const relativePath = `${relativePrefix}/${entry.name}`;
-      const denied = isDeniedPath(relativePath, policy);
-      if (denied !== void 0) {
-        warn(source, relativePath, "DENIED_PATH", denied);
-        continue;
-      }
-      const absolutePath = join2(directoryAbs, entry.name);
-      if (entry.isSymbolicLink()) {
-        warn(source, relativePath, "SYMLINK_SKIPPED", "Symbolic links are not followed.");
-        continue;
-      }
-      if (entry.isDirectory()) {
-        await walkDirectory(source, absolutePath, relativePath);
-        continue;
-      }
-      if (entry.isFile()) await addFile(source, relativePath, absolutePath);
+      frontier = next;
     }
   };
   for (const source of policy.sources) {
     if (!enabledGroups.includes(source.group)) continue;
     const resolved = resolver.resolve(source.rootId, source.relativePath);
     if (!resolved.ok) {
-      warnings.push(issue(
-        resolved.code,
-        `${source.group}|${source.rootId}|${resolved.relativePath}`,
-        resolved.message
-      ));
+      warnings.push(issue(resolved.code, `${source.group}|${source.rootId}|${resolved.relativePath}`, resolved.message));
       continue;
     }
     let info;
     try {
       info = await lstat2(resolved.absolutePath);
     } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        if (!source.optional) {
-          warnings.push(issue(
-            "SOURCE_MISSING",
-            `${source.group}|${source.rootId}|${resolved.relativePath}`,
-            "Configured source does not exist."
-          ));
-        }
-        continue;
-      }
-      throw error;
+      if (!isErrno(error, "ENOENT")) throw error;
+      if (!source.optional) warnings.push(issue("SOURCE_MISSING", `${source.group}|${source.rootId}|${resolved.relativePath}`, "Configured source does not exist."));
+      continue;
     }
-    const root = resolver.getRoots().find((candidate) => candidate.id === source.rootId);
+    const root = resolver.getRoot(source.rootId);
     if (root !== void 0) {
       try {
-        await assertParentWithinRoot(root.path, resolved.absolutePath);
+        await safety.assertParent(root.path, resolved.absolutePath);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        warnings.push(issue(
-          message.startsWith("SYMLINK_ESCAPE:") ? "SYMLINK_ESCAPE" : "PATH_ESCAPE",
-          `${source.group}|${source.rootId}|${resolved.relativePath}`,
-          message
-        ));
+        warnings.push(issue(message.startsWith("SYMLINK_ESCAPE:") ? "SYMLINK_ESCAPE" : "PATH_ESCAPE", `${source.group}|${source.rootId}|${resolved.relativePath}`, message));
         continue;
       }
     }
     if (source.kind === "file") {
-      await addFile(source, resolved.relativePath, resolved.absolutePath);
+      candidates.push({ source, relativePath: resolved.relativePath, absolutePath: resolved.absolutePath });
       continue;
     }
     if (info.isSymbolicLink()) {
-      warnings.push(issue(
-        "SYMLINK_SKIPPED",
-        `${source.group}|${source.rootId}|${resolved.relativePath}`,
-        "Directory source is a symbolic link and is not followed."
-      ));
+      warnings.push(issue("SYMLINK_SKIPPED", `${source.group}|${source.rootId}|${resolved.relativePath}`, "Directory source is a symbolic link and is not followed."));
       continue;
     }
     if (!info.isDirectory()) {
-      warnings.push(issue(
-        "NOT_A_DIRECTORY",
-        `${source.group}|${source.rootId}|${resolved.relativePath}`,
-        "Directory source is not a directory."
-      ));
+      warnings.push(issue("NOT_A_DIRECTORY", `${source.group}|${source.rootId}|${resolved.relativePath}`, "Directory source is not a directory."));
       continue;
     }
-    await walkDirectory(source, resolved.absolutePath, resolved.relativePath);
+    directoryTasks.push({ source, absolutePath: resolved.absolutePath, prefix: resolved.relativePath });
   }
   if (enabledGroups.includes("local-plugins")) {
     for (const plugin of linkedPlugins) {
-      const prefix = `local-plugin-sources/${plugin.name}`;
-      const source = {
-        group: "local-plugins",
-        rootId: "dshHome",
-        relativePath: prefix,
-        kind: "directory",
-        optional: true
-      };
-      await walkDirectory(source, plugin.path, prefix);
+      directoryTasks.push({
+        source: { group: "local-plugins", rootId: "dshHome", relativePath: `local-plugin-sources/${plugin.name}`, kind: "directory", optional: true },
+        absolutePath: plugin.path,
+        prefix: `local-plugin-sources/${plugin.name}`
+      });
     }
   }
   if (policy.capturePluginData !== false && enabledGroups.includes("plugin-data")) {
-    const homeRoot = resolver.getRoots().find((root) => root.id === "dshHome" && root.confirmed && root.path.trim().length > 0);
-    if (homeRoot !== void 0) {
+    const homeRoot = resolver.getRoot("dshHome");
+    if (homeRoot !== void 0 && homeRoot.confirmed && homeRoot.path.trim().length > 0) {
       const homeAbs = resolve3(homeRoot.path);
       try {
-        const entries = await readdir(homeAbs, { withFileTypes: true });
-        entries.sort((a, b) => compareStrings2(a.name, b.name));
-        const includePluginData = policy.includePluginData === void 0 ? void 0 : new Set(policy.includePluginData);
-        for (const entry of entries) {
-          if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
-          const isDirectory2 = entry.isDirectory();
-          const isLooseConfig = entry.isFile() && isPluginDataConfigFile(entry.name);
-          if (!isDirectory2 && !isLooseConfig) continue;
-          if (isDirectory2 && DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(entry.name)) continue;
-          if (policy.denyPathSegments?.includes(entry.name) === true) continue;
-          if (includePluginData !== void 0 && !includePluginData.has(entry.name)) continue;
-          const targetAbs = join2(homeAbs, entry.name);
-          try {
-            await assertParentWithinRoot(homeAbs, targetAbs);
-          } catch (error) {
-            warnings.push(issue(
-              "SYMLINK_ESCAPE",
-              `plugin-data|dshHome|${entry.name}`,
-              error instanceof Error ? error.message : String(error)
-            ));
-            continue;
+        const include = policy.includePluginData === void 0 ? void 0 : new Set(policy.includePluginData);
+        const [homeEntries, storageEntries] = await Promise.all([
+          readdir(homeAbs, { withFileTypes: true }),
+          readdir(join2(homeAbs, "storages"), { withFileTypes: true }).catch((error) => {
+            if (isErrno(error, "ENOENT")) return [];
+            throw error;
+          })
+        ]);
+        for (const [baseAbs, prefix, entries] of [[homeAbs, "", homeEntries], [join2(homeAbs, "storages"), "storages/", storageEntries]]) {
+          for (const entry of [...entries].sort((a, b) => compareStrings2(a.name, b.name))) {
+            if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+            const isDirectory2 = entry.isDirectory();
+            const isLooseConfig = entry.isFile() && isPluginDataConfigFile(entry.name);
+            if (!isDirectory2 && !isLooseConfig) continue;
+            const relativePath = `${prefix}${entry.name}`;
+            if (isDirectory2 && prefix === "" && DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(entry.name)) continue;
+            if (policy.denyPathSegments?.some((segment) => relativePath.split("/").includes(segment)) === true) continue;
+            if (include !== void 0 && !include.has(relativePath)) continue;
+            const targetAbs = join2(baseAbs, entry.name);
+            try {
+              await safety.assertParent(homeAbs, targetAbs);
+            } catch (error) {
+              warnings.push(issue("SYMLINK_ESCAPE", `plugin-data|dshHome|${relativePath}`, error instanceof Error ? error.message : String(error)));
+              continue;
+            }
+            const source = { group: "plugin-data", rootId: "dshHome", relativePath, kind: isLooseConfig ? "file" : "directory", optional: true };
+            if (isLooseConfig) candidates.push({ source, relativePath, absolutePath: targetAbs });
+            else directoryTasks.push({ source, absolutePath: targetAbs, prefix: relativePath });
           }
-          if (isLooseConfig) {
-            if (seenTargets.has(targetKey("dshHome", entry.name))) continue;
-            await addFile(
-              { group: "plugin-data", rootId: "dshHome", relativePath: entry.name, kind: "file", optional: true },
-              entry.name,
-              targetAbs
-            );
-            continue;
-          }
-          await walkDirectory(
-            { group: "plugin-data", rootId: "dshHome", relativePath: entry.name, kind: "directory", optional: true },
-            targetAbs,
-            entry.name
-          );
-        }
-        const storagesAbs = join2(homeAbs, "storages");
-        let storageEntries = [];
-        try {
-          storageEntries = await readdir(storagesAbs, { withFileTypes: true });
-        } catch (error) {
-          if (!isErrno(error, "ENOENT")) throw error;
-        }
-        storageEntries.sort((a, b) => compareStrings2(a.name, b.name));
-        for (const entry of storageEntries) {
-          if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
-          const isDirectory2 = entry.isDirectory();
-          const isLooseConfig = entry.isFile() && isPluginDataConfigFile(entry.name);
-          if (!isDirectory2 && !isLooseConfig) continue;
-          const relativePath = `storages/${entry.name}`;
-          if (policy.denyPathSegments?.some((segment) => relativePath.split("/").includes(segment)) === true) continue;
-          if (includePluginData !== void 0 && !includePluginData.has(relativePath)) continue;
-          const targetAbs = join2(storagesAbs, entry.name);
-          try {
-            await assertParentWithinRoot(homeAbs, targetAbs);
-          } catch (error) {
-            warnings.push(issue(
-              "SYMLINK_ESCAPE",
-              `plugin-data|dshHome|${relativePath}`,
-              error instanceof Error ? error.message : String(error)
-            ));
-            continue;
-          }
-          if (isLooseConfig) {
-            if (seenTargets.has(targetKey("dshHome", relativePath))) continue;
-            await addFile(
-              { group: "plugin-data", rootId: "dshHome", relativePath, kind: "file", optional: true },
-              relativePath,
-              targetAbs
-            );
-            continue;
-          }
-          await walkDirectory(
-            { group: "plugin-data", rootId: "dshHome", relativePath, kind: "directory", optional: true },
-            targetAbs,
-            relativePath
-          );
         }
       } catch (error) {
         if (!isErrno(error, "ENOENT")) {
-          warnings.push(issue(
-            "PLUGIN_DATA_SCAN_FAILED",
-            "plugin-data|dshHome|",
-            `Cannot enumerate DSH home plugin data: ${error instanceof Error ? error.message : String(error)}`
-          ));
+          warnings.push(issue("PLUGIN_DATA_SCAN_FAILED", "plugin-data|dshHome|", `Cannot enumerate DSH home plugin data: ${error instanceof Error ? error.message : String(error)}`));
         }
       }
     }
   }
-  const groups = {};
-  for (const group of enabledGroups) {
-    groups[group] = { enabled: true, files: filesByGroup.get(group) ?? [] };
+  await walkDirectories(directoryTasks);
+  const seenTargets = /* @__PURE__ */ new Set();
+  const uniqueCandidates = candidates.map((candidate) => {
+    const key = targetKey(candidate.source.rootId, candidate.relativePath);
+    if (seenTargets.has(key)) {
+      warn(candidate.source, candidate.relativePath, "DUPLICATE_SOURCE", "Another source already produced this target path.");
+      return null;
+    }
+    seenTargets.add(key);
+    return candidate;
+  });
+  const addFile = async (candidate) => {
+    const issues = [];
+    const localWarn = (code, message) => {
+      issues.push(issue(code, `${candidate.source.group}|${candidate.source.rootId}|${candidate.relativePath}`, message));
+    };
+    const denied = deny(candidate.relativePath);
+    if (denied !== void 0) {
+      localWarn("DENIED_PATH", denied);
+      return { issues };
+    }
+    let info;
+    try {
+      info = await lstat2(candidate.absolutePath);
+    } catch (error) {
+      if (isErrno(error, "ENOENT")) {
+        if (!candidate.source.optional) localWarn("SOURCE_MISSING", "Source disappeared during scan.");
+        return { issues };
+      }
+      throw error;
+    }
+    if (info.isSymbolicLink()) {
+      localWarn("SYMLINK_SKIPPED", "Symbolic links are not followed.");
+      return { issues };
+    }
+    if (!info.isFile()) {
+      localWarn("NOT_A_FILE", "Source is not a regular file.");
+      return { issues };
+    }
+    if (maxFileBytes !== void 0 && info.size > maxFileBytes) {
+      localWarn("FILE_TOO_LARGE", `File size ${info.size} exceeds limit ${maxFileBytes}.`);
+      return { issues };
+    }
+    const bytes = contentOverrides.get(candidate.absolutePath) ?? await readFile(candidate.absolutePath);
+    if (policy.scanContentForSecrets !== false && looksLikeSecretConfig(candidate.relativePath, bytes)) {
+      localWarn("POSSIBLE_SECRET", "Structured config appears to contain a literal credential; skipped.");
+      return { issues };
+    }
+    if (maxFileBytes !== void 0 && bytes.byteLength > maxFileBytes) {
+      localWarn("FILE_TOO_LARGE", `File size ${bytes.byteLength} exceeds limit ${maxFileBytes}.`);
+      return { issues };
+    }
+    if (!filesByGroup.has(candidate.source.group)) {
+      localWarn("GROUP_DISABLED", `Group "${candidate.source.group}" is not enabled.`);
+      return { issues };
+    }
+    try {
+      const entry = createFileEntry({
+        group: candidate.source.group,
+        rootId: candidate.source.rootId,
+        relativePath: candidate.relativePath,
+        hash: sha256(bytes),
+        size: bytes.byteLength
+      });
+      return { entry, bytes, issues };
+    } catch (error) {
+      localWarn("INVALID_PATH", error instanceof Error ? error.message : String(error));
+      return { issues };
+    }
+  };
+  const blobs = /* @__PURE__ */ new Map();
+  const results = await mapLimit(uniqueCandidates, IO_CONCURRENCY, (candidate) => candidate === null ? Promise.resolve(void 0) : addFile(candidate));
+  for (const result of results) {
+    if (result === void 0) continue;
+    warnings.push(...result.issues);
+    if (result.entry !== void 0 && result.bytes !== void 0) {
+      filesByGroup.get(result.entry.group).push(result.entry);
+      blobs.set(result.entry.hash, result.bytes);
+    }
   }
+  warnings.sort((a, b) => compareStrings2(a.target, b.target) || compareStrings2(a.code, b.code) || compareStrings2(a.message, b.message));
+  const groups = {};
+  for (const group of enabledGroups) groups[group] = { enabled: true, files: filesByGroup.get(group) ?? [] };
   const manifest = createManifest({
     engineVersion: options.engineVersion,
     sourceMachineId: options.sourceMachineId,
@@ -8370,129 +8295,101 @@ async function scanConfig(options) {
 
 // packages/core/src/planner.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
-function compareStrings3(a, b) {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-var PLAN_ACTIONS = ["create", "update", "unchanged", "delete", "conflict", "blocked"];
+var PLAN_ACTIONS = /* @__PURE__ */ new Set(["create", "update", "unchanged", "delete", "conflict", "blocked"]);
 var SYNC_MODES2 = ["config-only", "config-and-plugins", "full-migration"];
 var SHA256_PATTERN2 = /^[0-9a-f]{64}$/;
-function isRecord2(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function isNonEmptyString2(value) {
-  return typeof value === "string" && value.length > 0;
-}
+var SUMMARY_KEYS = ["create", "update", "unchanged", "delete", "conflict", "blocked"];
+var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var nonEmpty = (value) => typeof value === "string" && value.length > 0;
+var isSha = (value) => typeof value === "string" && SHA256_PATTERN2.test(value);
 function validateIssue(value, where, errors) {
   if (!isRecord2(value)) {
     errors.push(`${where} must be an object`);
     return;
   }
-  if (!isNonEmptyString2(value.code)) errors.push(`${where}.code must be a non-empty string`);
+  if (!nonEmpty(value.code)) errors.push(`${where}.code must be a non-empty string`);
   if (typeof value.target !== "string") errors.push(`${where}.target must be a string`);
   if (typeof value.message !== "string") errors.push(`${where}.message must be a string`);
+}
+function validateEntry(raw, index, errors) {
+  const where = `entries[${index}]`;
+  if (!isRecord2(raw)) {
+    errors.push(`${where} must be an object`);
+    return void 0;
+  }
+  let valid = true;
+  for (const field of ["id", "group", "rootId", "relativePath"]) {
+    if (!nonEmpty(raw[field])) {
+      errors.push(`${where}.${field} must be a non-empty string`);
+      valid = false;
+    }
+  }
+  if (nonEmpty(raw.relativePath)) {
+    const rel = canonicalizeRelativePath(raw.relativePath);
+    if (!rel.ok || rel.path !== raw.relativePath) {
+      errors.push(`${where}.relativePath must be a canonical relative path`);
+      valid = false;
+    }
+  }
+  if (typeof raw.action !== "string" || !PLAN_ACTIONS.has(raw.action)) {
+    errors.push(`${where}.action is not a valid plan action`);
+    valid = false;
+  } else if ((raw.action === "create" || raw.action === "update" || raw.action === "unchanged") && !isSha(raw.remoteHash)) {
+    errors.push(`${where}.remoteHash must be a SHA-256 for ${raw.action} entries`);
+    valid = false;
+  }
+  for (const field of ["localHash", "remoteHash"]) {
+    if (raw[field] !== void 0 && !isSha(raw[field])) {
+      errors.push(`${where}.${field} must be a SHA-256 when present`);
+      valid = false;
+    }
+  }
+  if (raw.size !== void 0 && (!Number.isSafeInteger(raw.size) || raw.size < 0)) {
+    errors.push(`${where}.size must be a non-negative safe integer when present`);
+    valid = false;
+  }
+  for (const field of ["targetPath", "reason"]) {
+    if (raw[field] !== void 0 && typeof raw[field] !== "string") {
+      errors.push(`${where}.${field} must be a string when present`);
+      valid = false;
+    }
+  }
+  return valid ? raw : void 0;
 }
 function validateSyncPlan(value, expectedPlanId) {
   const errors = [];
   if (!isRecord2(value)) return { ok: false, errors: ["plan must be an object"] };
   if (value.schemaVersion !== 1) errors.push("schemaVersion must be 1");
-  if (!isNonEmptyString2(value.planId)) errors.push("planId must be a non-empty string");
-  else if (expectedPlanId !== void 0 && value.planId !== expectedPlanId) {
-    errors.push(`planId ${value.planId} does not match expected ${expectedPlanId}`);
-  }
-  if (!isNonEmptyString2(value.manifestSnapshotId)) errors.push("manifestSnapshotId must be a non-empty string");
-  if (!isNonEmptyString2(value.createdAt)) errors.push("createdAt must be a non-empty string");
+  if (!nonEmpty(value.planId)) errors.push("planId must be a non-empty string");
+  else if (expectedPlanId !== void 0 && value.planId !== expectedPlanId) errors.push(`planId ${value.planId} does not match expected ${expectedPlanId}`);
+  if (!nonEmpty(value.manifestSnapshotId)) errors.push("manifestSnapshotId must be a non-empty string");
+  if (!nonEmpty(value.createdAt)) errors.push("createdAt must be a non-empty string");
   if (value.direction !== "apply") errors.push('direction must be "apply"');
-  if (typeof value.mode !== "string" || !SYNC_MODES2.includes(value.mode)) {
-    errors.push(`mode must be one of: ${SYNC_MODES2.join(", ")}`);
-  }
+  if (typeof value.mode !== "string" || !SYNC_MODES2.includes(value.mode)) errors.push(`mode must be one of: ${SYNC_MODES2.join(", ")}`);
   let entries;
-  if (!Array.isArray(value.entries)) {
-    errors.push("entries must be an array");
-  } else {
-    const checked = [];
-    value.entries.forEach((raw, index) => {
-      const where = `entries[${index}]`;
-      if (!isRecord2(raw)) {
-        errors.push(`${where} must be an object`);
-        return;
-      }
-      let valid = true;
-      if (!isNonEmptyString2(raw.id)) {
-        errors.push(`${where}.id must be a non-empty string`);
-        valid = false;
-      }
-      if (!isNonEmptyString2(raw.group)) {
-        errors.push(`${where}.group must be a non-empty string`);
-        valid = false;
-      }
-      if (!isNonEmptyString2(raw.rootId)) {
-        errors.push(`${where}.rootId must be a non-empty string`);
-        valid = false;
-      }
-      if (!isNonEmptyString2(raw.relativePath)) {
-        errors.push(`${where}.relativePath must be a non-empty string`);
-        valid = false;
-      } else {
-        const rel = canonicalizeRelativePath(raw.relativePath);
-        if (!rel.ok || rel.path !== raw.relativePath) {
-          errors.push(`${where}.relativePath must be a canonical relative path`);
-          valid = false;
-        }
-      }
-      if (typeof raw.action !== "string" || !PLAN_ACTIONS.includes(raw.action)) {
-        errors.push(`${where}.action is not a valid plan action`);
-        valid = false;
-      } else if (raw.action === "create" || raw.action === "update" || raw.action === "unchanged") {
-        if (typeof raw.remoteHash !== "string" || !SHA256_PATTERN2.test(raw.remoteHash)) {
-          errors.push(`${where}.remoteHash must be a SHA-256 for ${raw.action} entries`);
-          valid = false;
-        }
-      }
-      for (const field of ["localHash", "remoteHash"]) {
-        if (raw[field] !== void 0 && (typeof raw[field] !== "string" || !SHA256_PATTERN2.test(raw[field]))) {
-          errors.push(`${where}.${field} must be a SHA-256 when present`);
-          valid = false;
-        }
-      }
-      if (raw.size !== void 0 && (!Number.isSafeInteger(raw.size) || raw.size < 0)) {
-        errors.push(`${where}.size must be a non-negative safe integer when present`);
-        valid = false;
-      }
-      if (raw.targetPath !== void 0 && typeof raw.targetPath !== "string") {
-        errors.push(`${where}.targetPath must be a string when present`);
-        valid = false;
-      }
-      if (raw.reason !== void 0 && typeof raw.reason !== "string") {
-        errors.push(`${where}.reason must be a string when present`);
-        valid = false;
-      }
-      if (valid) checked.push(raw);
-    });
+  if (!Array.isArray(value.entries)) errors.push("entries must be an array");
+  else {
+    const checked = value.entries.map((raw, index) => validateEntry(raw, index, errors));
     if (errors.length === 0) {
+      entries = [];
       const seen = /* @__PURE__ */ new Set();
       for (const entry of checked) {
+        if (entry === void 0) continue;
         const key = targetKey(entry.rootId, entry.relativePath);
         if (seen.has(key)) errors.push(`duplicate plan target: ${key}`);
         seen.add(key);
+        entries.push(entry);
       }
-      entries = checked;
     }
   }
-  if (!isRecord2(value.summary)) {
-    errors.push("summary must be an object");
-  } else {
-    for (const key of ["create", "update", "unchanged", "delete", "conflict", "blocked"]) {
-      if (!Number.isSafeInteger(value.summary[key]) || value.summary[key] < 0) {
-        errors.push(`summary.${key} must be a non-negative safe integer`);
-      }
+  if (!isRecord2(value.summary)) errors.push("summary must be an object");
+  else {
+    for (const key of SUMMARY_KEYS) {
+      if (!Number.isSafeInteger(value.summary[key]) || value.summary[key] < 0) errors.push(`summary.${key} must be a non-negative safe integer`);
     }
     if (entries !== void 0 && errors.length === 0) {
       const recomputed = summarizePlan(entries);
-      for (const key of ["create", "update", "unchanged", "delete", "conflict", "blocked"]) {
-        if (value.summary[key] !== recomputed[key]) {
-          errors.push(`summary.${key} does not match entries`);
-        }
-      }
+      for (const key of SUMMARY_KEYS) if (value.summary[key] !== recomputed[key]) errors.push(`summary.${key} does not match entries`);
     }
   }
   for (const field of ["warnings", "blockers"]) {
@@ -8502,18 +8399,10 @@ function validateSyncPlan(value, expectedPlanId) {
     }
     value[field].forEach((item, index) => validateIssue(item, `${field}[${index}]`, errors));
   }
-  if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, plan: value };
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, plan: value };
 }
 function summarizePlan(entries) {
-  const summary = {
-    create: 0,
-    update: 0,
-    unchanged: 0,
-    delete: 0,
-    conflict: 0,
-    blocked: 0
-  };
+  const summary = { create: 0, update: 0, unchanged: 0, delete: 0, conflict: 0, blocked: 0 };
   for (const entry of entries) summary[entry.action] += 1;
   return summary;
 }
@@ -8523,10 +8412,7 @@ function selectPlan(plan, manifest, selectedIds) {
   const selectedTargets = new Set(entries.map((entry) => targetKey(entry.rootId, entry.relativePath)));
   const groups = {};
   for (const [groupName, group] of Object.entries(manifest.groups)) {
-    groups[groupName] = {
-      enabled: group.enabled,
-      files: group.files.filter((file) => selected.has(file.id))
-    };
+    groups[groupName] = { enabled: group.enabled, files: group.files.filter((file2) => selected.has(file2.id)) };
   }
   const subsetManifest = createManifest({
     engineVersion: manifest.engineVersion,
@@ -8538,102 +8424,69 @@ function selectPlan(plan, manifest, selectedIds) {
     ...manifest.workspaces === void 0 ? {} : { workspaces: manifest.workspaces },
     ...manifest.warnings === void 0 ? {} : { warnings: manifest.warnings }
   });
-  const blockers = plan.blockers.filter((blocker) => blocker.target === "manifest" || selectedTargets.has(blocker.target));
-  const warnings = plan.warnings.filter((warning) => warning.target === "manifest" || selectedTargets.has(warning.target));
-  const subsetPlan = {
-    ...plan,
-    entries,
-    summary: summarizePlan(entries),
-    blockers,
-    warnings
+  const related = (item) => item.target === "manifest" || selectedTargets.has(item.target);
+  return {
+    manifest: subsetManifest,
+    plan: { ...plan, entries, summary: summarizePlan(entries), blockers: plan.blockers.filter(related), warnings: plan.warnings.filter(related) }
   };
-  return { plan: subsetPlan, manifest: subsetManifest };
 }
 async function planApply(options) {
   const resolver = new RootResolver(options.roots);
-  const entries = [];
   const warnings = [];
   const blockers = [];
-  const desiredTargets = /* @__PURE__ */ new Set();
   if (options.manifest.mode !== "config-only" && options.manifest.mode !== "config-and-plugins") {
-    blockers.push({
-      code: "UNSUPPORTED_MODE",
-      target: "manifest",
-      message: "Only config-only and config-and-plugins snapshots can be applied."
-    });
+    blockers.push({ code: "UNSUPPORTED_MODE", target: "manifest", message: "Only config-only and config-and-plugins snapshots can be applied." });
   }
-  for (const file of collectManifestFiles(options.manifest)) {
-    const key = targetKey(file.rootId, file.relativePath);
-    desiredTargets.add(key);
-    const resolved = resolver.resolve(file.rootId, file.relativePath);
+  const files = collectManifestFiles(options.manifest);
+  const desiredTargets = new Set(files.map((file2) => targetKey(file2.rootId, file2.relativePath)));
+  const results = await mapLimit(files, IO_CONCURRENCY, async (file2) => {
+    const key = targetKey(file2.rootId, file2.relativePath);
+    const base = { id: file2.id, group: file2.group, rootId: file2.rootId, relativePath: file2.relativePath };
+    const resolved = resolver.resolve(file2.rootId, file2.relativePath);
     if (!resolved.ok) {
-      entries.push({
-        id: file.id,
-        group: file.group,
-        rootId: file.rootId,
-        relativePath: file.relativePath,
-        action: "blocked",
-        remoteHash: file.hash,
-        size: file.size,
-        reason: resolved.code
-      });
-      blockers.push({ code: resolved.code, target: key, message: resolved.message });
-      continue;
+      return {
+        entry: { ...base, action: "blocked", remoteHash: file2.hash, size: file2.size, reason: resolved.code },
+        blocker: { code: resolved.code, target: key, message: resolved.message }
+      };
     }
     let localHash;
     try {
-      localHash = await options.probe.hashOf({
-        rootId: file.rootId,
-        relativePath: file.relativePath,
-        absolutePath: resolved.absolutePath
-      });
+      localHash = await options.probe.hashOf({ rootId: file2.rootId, relativePath: file2.relativePath, absolutePath: resolved.absolutePath });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      entries.push({
-        id: file.id,
-        group: file.group,
-        rootId: file.rootId,
-        relativePath: file.relativePath,
-        targetPath: resolved.absolutePath,
-        action: "blocked",
-        remoteHash: file.hash,
-        size: file.size,
-        reason: "LOCAL_PROBE_FAILED"
-      });
-      blockers.push({ code: "LOCAL_PROBE_FAILED", target: key, message });
-      continue;
+      return {
+        entry: { ...base, targetPath: resolved.absolutePath, action: "blocked", remoteHash: file2.hash, size: file2.size, reason: "LOCAL_PROBE_FAILED" },
+        blocker: { code: "LOCAL_PROBE_FAILED", target: key, message: error instanceof Error ? error.message : String(error) }
+      };
     }
     const baselineHash = options.state?.files[key]?.hash;
     const managedUpdate = baselineHash !== void 0 && baselineHash === localHash;
-    const overwrite = options.overwrite === true && localHash !== file.hash && localHash !== void 0;
-    const action = localHash === file.hash ? "unchanged" : localHash === void 0 ? "create" : managedUpdate || overwrite ? "update" : "conflict";
+    const overwrite = options.overwrite === true && localHash !== file2.hash && localHash !== void 0;
+    const action = localHash === file2.hash ? "unchanged" : localHash === void 0 ? "create" : managedUpdate || overwrite ? "update" : "conflict";
     const reason = action === "update" && overwrite && !managedUpdate ? baselineHash === void 0 ? "OVERWRITE_UNMANAGED" : "OVERWRITE_MODIFIED" : action === "conflict" ? baselineHash === void 0 ? "LOCAL_FILE_EXISTS_UNMANAGED" : "LOCAL_FILE_MODIFIED" : void 0;
-    entries.push({
-      id: file.id,
-      group: file.group,
-      rootId: file.rootId,
-      relativePath: file.relativePath,
-      targetPath: resolved.absolutePath,
-      action,
-      ...localHash === void 0 ? {} : { localHash },
-      remoteHash: file.hash,
-      size: file.size,
-      ...reason === void 0 ? {} : { reason }
-    });
+    return {
+      entry: {
+        ...base,
+        targetPath: resolved.absolutePath,
+        action,
+        ...localHash === void 0 ? {} : { localHash },
+        remoteHash: file2.hash,
+        size: file2.size,
+        ...reason === void 0 ? {} : { reason }
+      }
+    };
+  });
+  const entries = [];
+  for (const result of results) {
+    entries.push(result.entry);
+    if (result.blocker !== void 0) blockers.push(result.blocker);
   }
   if (options.state !== void 0) {
     for (const key of Object.keys(options.state.files)) {
-      if (desiredTargets.has(key)) continue;
-      warnings.push({
-        code: "ORPHANED_MANAGED_FILE",
-        target: key,
-        message: "Managed locally but absent from the snapshot; deletion planning is disabled."
-      });
+      if (!desiredTargets.has(key)) {
+        warnings.push({ code: "ORPHANED_MANAGED_FILE", target: key, message: "Managed locally but absent from the snapshot; deletion planning is disabled." });
+      }
     }
   }
-  entries.sort((a, b) => {
-    return compareStrings3(targetKey(a.rootId, a.relativePath), targetKey(b.rootId, b.relativePath));
-  });
   return {
     schemaVersion: 1,
     planId: options.planId ?? `plan-${randomUUID2()}`,
@@ -8650,13 +8503,14 @@ async function planApply(options) {
 
 // packages/core/src/apply.ts
 import { randomUUID as randomUUID4 } from "node:crypto";
-import { copyFile, mkdir as mkdir4, open as open2, realpath as realpath2, rename as rename2, stat as stat4 } from "node:fs/promises";
-import { basename as basename2, dirname as dirname4, join as join5, resolve as resolve5 } from "node:path";
+import { constants as constants2 } from "node:fs";
+import { copyFile, lstat as lstat3, mkdir as mkdir3, open as open2, realpath as realpath2, rename as rename3, rm as rm5, rmdir as rmdir2, stat as stat4 } from "node:fs/promises";
+import { basename as basename2, dirname as dirname4, join as join6, resolve as resolve5 } from "node:path";
 
 // packages/core/src/lock.ts
 import { hostname as currentHostname } from "node:os";
 import { randomUUID as randomUUID3 } from "node:crypto";
-import { mkdir as mkdir2, readFile as readFile3, rm as rm2, stat as stat2, writeFile } from "node:fs/promises";
+import { mkdir as mkdir2, readFile as readFile2, rename as rename2, rm as rm2, stat as stat2, writeFile } from "node:fs/promises";
 import { join as join3 } from "node:path";
 var LockError = class extends Error {
   code = "LOCKED";
@@ -8674,18 +8528,11 @@ function processAlive(pid) {
     return errorCode(error) !== "ESRCH";
   }
 }
-function lockDirPath(stateDir) {
-  return join3(stateDir, "sync.lock");
-}
-function lockOwnerPath(stateDir) {
-  return join3(lockDirPath(stateDir), "owner.json");
-}
-async function readOwner(stateDir) {
+var lockDirPath = (stateDir) => join3(stateDir, "sync.lock");
+async function readOwnerFrom(lockDir) {
   try {
-    const value = JSON.parse(await readFile3(lockOwnerPath(stateDir), "utf8"));
-    if (typeof value.pid !== "number" || typeof value.token !== "string" || typeof value.hostname !== "string") {
-      return void 0;
-    }
+    const value = JSON.parse(await readFile2(join3(lockDir, "owner.json"), "utf8"));
+    if (typeof value.pid !== "number" || typeof value.token !== "string" || typeof value.hostname !== "string") return void 0;
     return {
       pid: value.pid,
       hostname: value.hostname,
@@ -8700,25 +8547,22 @@ async function readOwner(stateDir) {
 async function isStale(stateDir, owner, staleAfterMs, now) {
   let ageMs = 0;
   try {
-    const info = await stat2(lockDirPath(stateDir));
-    ageMs = Math.max(0, now() - info.mtimeMs);
+    ageMs = Math.max(0, now() - (await stat2(lockDirPath(stateDir))).mtimeMs);
   } catch (error) {
     if (isErrno(error, "ENOENT")) return false;
     throw error;
   }
-  if (owner !== void 0 && owner.hostname === currentHostname()) {
-    return !processAlive(owner.pid);
-  }
-  return ageMs > staleAfterMs;
+  if (owner !== void 0 && owner.hostname === currentHostname()) return !processAlive(owner.pid);
+  return owner === void 0 && ageMs > staleAfterMs;
 }
 async function acquireLock(stateDir, options = {}) {
   const staleAfterMs = options.staleAfterMs ?? 30 * 60 * 1e3;
   const now = options.now ?? (() => Date.now());
   await mkdir2(stateDir, { recursive: true });
-  const dir = lockDirPath(stateDir);
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const dir2 = lockDirPath(stateDir);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      await mkdir2(dir);
+      await mkdir2(dir2);
       const owner = {
         pid: process.pid,
         hostname: currentHostname(),
@@ -8727,48 +8571,64 @@ async function acquireLock(stateDir, options = {}) {
         startedAt: new Date(now()).toISOString()
       };
       try {
-        await writeFile(lockOwnerPath(stateDir), `${JSON.stringify(owner, null, 2)}
+        await writeFile(join3(dir2, "owner.json"), `${JSON.stringify(owner, null, 2)}
 `, "utf8");
       } catch (error) {
-        await rm2(dir, { recursive: true, force: true }).catch(() => void 0);
+        await rm2(dir2, { recursive: true, force: true }).catch(() => void 0);
         throw error;
       }
       return {
         owner,
         async release() {
-          const current = await readOwner(stateDir);
-          if (current?.token !== owner.token) return;
-          await rm2(dir, { recursive: true, force: true });
+          const quarantine = `${dir2}.release-${randomUUID3()}`;
+          try {
+            await rename2(dir2, quarantine);
+          } catch (error) {
+            if (isErrno(error, "ENOENT")) return;
+            throw error;
+          }
+          if ((await readOwnerFrom(quarantine))?.token === owner.token) {
+            await rm2(quarantine, { recursive: true, force: true }).catch(() => void 0);
+            return;
+          }
+          await rename2(quarantine, dir2).catch(() => rm2(quarantine, { recursive: true, force: true }).catch(() => void 0));
         }
       };
     } catch (error) {
       if (!isErrno(error, "EEXIST")) throw error;
-      const owner = await readOwner(stateDir);
-      if (attempt === 0 && await isStale(stateDir, owner, staleAfterMs, now)) {
-        const latest = await readOwner(stateDir);
-        if ((latest?.token ?? null) === (owner?.token ?? null)) {
-          await rm2(dir, { recursive: true, force: true }).catch(() => void 0);
-          continue;
-        }
+      const owner = await readOwnerFrom(dir2);
+      if (attempt >= 2 || !await isStale(stateDir, owner, staleAfterMs, now)) throw new LockError(`Another sync operation holds the lock at ${dir2}`);
+      const quarantine = `${dir2}.stale-${randomUUID3()}`;
+      try {
+        await rename2(dir2, quarantine);
+      } catch (moveError) {
+        if (isErrno(moveError, "ENOENT")) continue;
+        throw new LockError(`Another sync operation holds the lock at ${dir2}`);
       }
-      throw new LockError(`Another sync operation holds the lock at ${dir}`);
+      if (((await readOwnerFrom(quarantine))?.token ?? null) !== (owner?.token ?? null)) {
+        await rename2(quarantine, dir2).catch(() => void 0);
+        throw new LockError(`Another sync operation holds the lock at ${dir2}`);
+      }
+      await rm2(quarantine, { recursive: true, force: true }).catch(() => void 0);
     }
   }
-  throw new LockError(`Another sync operation holds the lock at ${dir}`);
+  throw new LockError(`Another sync operation holds the lock at ${dir2}`);
 }
 
 // packages/core/src/rollback.ts
-import { readFile as readFile5, rmdir, rm as rm3, stat as stat3 } from "node:fs/promises";
-import { resolve as resolve4 } from "node:path";
+import { readFile as readFile4, rmdir, rm as rm4, stat as stat3 } from "node:fs/promises";
+import { join as join5, resolve as resolve4 } from "node:path";
 
 // packages/core/src/state.ts
-import { mkdir as mkdir3, readdir as readdir2, readFile as readFile4 } from "node:fs/promises";
+import { readdir as readdir2, readFile as readFile3, rm as rm3 } from "node:fs/promises";
 import { join as join4 } from "node:path";
 var SAFE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 var JOURNAL_STATES = /* @__PURE__ */ new Set(["prepared", "committing", "committed", "rolled-back"]);
-function emptyLocalState() {
-  return { schemaVersion: 1, appliedSnapshotId: null, files: {} };
-}
+var JOURNAL_ACTIONS = /* @__PURE__ */ new Set(["create", "update", "delete"]);
+var TXN_NAME = /^txn-(\d+)-[A-Za-z0-9._-]+\.json$/;
+var isRecord3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isNullableString = (value) => value === null || typeof value === "string";
+var emptyLocalState = () => ({ schemaVersion: 1, appliedSnapshotId: null, files: {} });
 function stateFilePath(stateDir) {
   return join4(stateDir, "state.json");
 }
@@ -8784,40 +8644,37 @@ async function writeStoredPlan(stateDir, plan) {
   const validation = validateSyncPlan(plan, plan.planId);
   if (!validation.ok) throw new Error(`Invalid plan: ${validation.errors.join("; ")}`);
   const path = storedPlanPath(stateDir, plan.planId);
-  await mkdir3(join4(stateDir, "plans"), { recursive: true });
   await atomicWriteFile(path, `${JSON.stringify(plan, null, 2)}
 `);
   return path;
 }
 async function readStoredPlan(stateDir, planId) {
-  const path = storedPlanPath(stateDir, planId);
   let value;
   try {
-    value = JSON.parse(await readFile4(path, "utf8"));
+    value = JSON.parse(await readFile3(storedPlanPath(stateDir, planId), "utf8"));
   } catch {
     throw new Error(`Stored plan is missing or invalid: ${planId}`);
   }
   const validation = validateSyncPlan(value, planId);
-  if (!validation.ok) {
-    throw new Error(`Stored plan is malformed: ${validation.errors.join("; ")}`);
-  }
+  if (!validation.ok) throw new Error(`Stored plan is malformed: ${validation.errors.join("; ")}`);
   return validation.plan;
 }
 async function listJournalSummaries(stateDir, limit = 20) {
   let names;
   try {
-    names = await readdir2(join4(stateDir, "journals"));
+    names = (await readdir2(join4(stateDir, "journals"))).filter((name) => name.endsWith(".json"));
   } catch (error) {
     if (isErrno(error, "ENOENT")) return [];
     throw error;
   }
-  const summaries = [];
-  for (const name of names) {
-    if (!name.endsWith(".json")) continue;
-    const journalId = name.slice(0, -".json".length);
+  let selected = names;
+  if (names.every((name) => TXN_NAME.test(name))) {
+    selected = names.map((name) => ({ name, stamp: Number(TXN_NAME.exec(name)[1]) })).sort((a, b) => b.stamp - a.stamp || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0)).slice(0, limit).map((item) => item.name);
+  }
+  const summaries = (await mapLimit(selected, IO_CONCURRENCY, async (name) => {
     try {
-      const journal = await readJournal(stateDir, journalId);
-      summaries.push({
+      const journal = await readJournal(stateDir, name.slice(0, -".json".length));
+      return {
         journalId: journal.journalId,
         planId: journal.planId,
         snapshotId: journal.snapshotId,
@@ -8826,17 +8683,18 @@ async function listJournalSummaries(stateDir, limit = 20) {
         finishedAt: journal.finishedAt,
         records: journal.records.length,
         committed: journal.records.filter((record) => record.committed).length
-      });
+      };
     } catch {
+      return void 0;
     }
-  }
+  })).filter((item) => item !== void 0);
   summaries.sort((a, b) => a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0);
   return summaries.slice(0, limit);
 }
 async function readLocalState(stateDir) {
   let text;
   try {
-    text = await readFile4(stateFilePath(stateDir), "utf8");
+    text = await readFile3(stateFilePath(stateDir), "utf8");
   } catch (error) {
     if (isErrno(error, "ENOENT")) return emptyLocalState();
     throw error;
@@ -8847,61 +8705,94 @@ async function readLocalState(stateDir) {
   } catch {
     throw new Error("Local sync state is not valid JSON");
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error("Local sync state must be an object");
+  if (!isRecord3(value)) throw new Error("Local sync state must be an object");
+  if (value.schemaVersion !== 1) throw new Error("Local sync state schema is unsupported");
+  if (!isRecord3(value.files)) throw new Error("Local sync state files must be an object");
+  const files = {};
+  for (const [key, entry] of Object.entries(value.files)) {
+    if (!isRecord3(entry) || typeof entry.group !== "string" || typeof entry.rootId !== "string" || typeof entry.relativePath !== "string" || typeof entry.hash !== "string" || !/^[0-9a-f]{64}$/.test(entry.hash) || typeof entry.appliedAt !== "string") throw new Error(`Local sync state entry is malformed: ${key}`);
+    files[key] = entry;
   }
-  const state = value;
-  if (state.schemaVersion !== 1) throw new Error("Local sync state schema is unsupported");
-  if (state.files === null || typeof state.files !== "object" || Array.isArray(state.files)) {
-    throw new Error("Local sync state files must be an object");
-  }
-  return {
-    schemaVersion: 1,
-    appliedSnapshotId: typeof state.appliedSnapshotId === "string" ? state.appliedSnapshotId : null,
-    files: state.files
-  };
+  return { schemaVersion: 1, appliedSnapshotId: isNullableString(value.appliedSnapshotId) ? value.appliedSnapshotId : null, files };
 }
 async function writeLocalState(stateDir, state) {
-  await mkdir3(stateDir, { recursive: true });
   await atomicWriteFile(stateFilePath(stateDir), `${JSON.stringify(state, null, 2)}
 `);
 }
 async function writeJournal(stateDir, journal) {
-  await mkdir3(join4(stateDir, "journals"), { recursive: true });
   await atomicWriteFile(journalPath(stateDir, journal.journalId), `${JSON.stringify(journal, null, 2)}
 `);
 }
+function validJournalRecord(value) {
+  return isRecord3(value) && typeof value.targetPath === "string" && typeof value.rootPath === "string" && typeof value.rootId === "string" && typeof value.relativePath === "string" && typeof value.group === "string" && typeof value.action === "string" && JOURNAL_ACTIONS.has(value.action) && isNullableString(value.beforeHash) && isNullableString(value.afterHash) && isNullableString(value.backupFile) && isNullableString(value.tempFile) && typeof value.committed === "boolean";
+}
 async function readJournal(stateDir, journalId) {
-  const text = await readFile4(journalPath(stateDir, journalId), "utf8");
+  const text = await readFile3(journalPath(stateDir, journalId), "utf8");
   let value;
   try {
     value = JSON.parse(text);
   } catch {
     throw new Error(`Journal is not valid JSON: ${journalId}`);
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`Journal is malformed: ${journalId}`);
-  }
-  const journal = value;
-  if (journal.schemaVersion !== 1 || journal.journalId !== journalId || typeof journal.state !== "string" || !JOURNAL_STATES.has(journal.state) || !Array.isArray(journal.records) || journal.records.some((record) => typeof record !== "object" || record === null || typeof record.targetPath !== "string" || typeof record.rootPath !== "string" || typeof record.relativePath !== "string")) {
+  if (!isRecord3(value) || value.schemaVersion !== 1 || value.journalId !== journalId || typeof value.planId !== "string" || typeof value.snapshotId !== "string" || typeof value.startedAt !== "string" || !isNullableString(value.finishedAt) || typeof value.state !== "string" || !JOURNAL_STATES.has(value.state) || !Array.isArray(value.records) || !value.records.every(validJournalRecord) || !Array.isArray(value.createdDirs) || !value.createdDirs.every((dir2) => typeof dir2 === "string") || !isNullableString(value.previousStateFile) || typeof value.previousStateExisted !== "boolean") {
     throw new Error(`Journal is malformed: ${journalId}`);
   }
   return value;
 }
+async function pruneHistory(stateDir, keep = 50) {
+  const journalsDir = join4(stateDir, "journals");
+  let names;
+  try {
+    names = (await readdir2(journalsDir)).filter((name) => name.endsWith(".json"));
+  } catch (error) {
+    if (isErrno(error, "ENOENT")) return [];
+    throw error;
+  }
+  const entries = await Promise.all(names.map(async (name) => {
+    const id = name.slice(0, -".json".length);
+    try {
+      return { id, journal: await readJournal(stateDir, id) };
+    } catch {
+      return { id, journal: void 0 };
+    }
+  }));
+  const parsed = entries.flatMap((entry) => entry.journal === void 0 ? [] : [{ id: entry.id, journal: entry.journal }]).sort((a, b) => a.journal.startedAt < b.journal.startedAt ? 1 : a.journal.startedAt > b.journal.startedAt ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+  const limit = Math.max(0, Math.floor(keep));
+  const keepIds = new Set(entries.filter((entry) => entry.journal === void 0).map((entry) => entry.id));
+  const removeIds = [];
+  let terminalKept = 0;
+  for (const { id, journal } of parsed) {
+    const terminal = journal.state === "committed" || journal.state === "rolled-back";
+    if (terminal) {
+      terminalKept += 1;
+      if (terminalKept > limit) {
+        removeIds.push(id);
+        continue;
+      }
+    }
+    keepIds.add(id);
+  }
+  await mapLimit(removeIds, IO_CONCURRENCY, async (id) => {
+    await Promise.all([
+      rm3(join4(journalsDir, `${id}.json`), { force: true }),
+      rm3(join4(stateDir, "backups", id), { recursive: true, force: true })
+    ]);
+  });
+  const backupsDir = join4(stateDir, "backups");
+  const backups = await readdir2(backupsDir, { withFileTypes: true }).catch(() => []);
+  await mapLimit(backups.filter((entry) => entry.isDirectory() && !keepIds.has(entry.name)), IO_CONCURRENCY, (entry) => rm3(join4(backupsDir, entry.name), { recursive: true, force: true }).catch(() => void 0));
+  return removeIds;
+}
 
 // packages/core/src/rollback.ts
-function failureMessage(error) {
-  return error instanceof Error ? error.message : String(error);
-}
+var failureMessage = (error) => error instanceof Error ? error.message : String(error);
 function recordRootPath(record) {
-  if (typeof record.rootPath !== "string" || record.rootPath.length === 0) {
-    throw new Error(`JOURNAL_MALFORMED: record is missing rootPath (${record.targetPath})`);
-  }
+  if (typeof record.rootPath !== "string" || record.rootPath.length === 0) throw new Error(`JOURNAL_MALFORMED: record is missing rootPath (${record.targetPath})`);
   return resolve4(record.rootPath);
 }
 async function readBackup(record) {
   if (record.backupFile === null) throw new Error(`MISSING_BACKUP: ${record.targetPath}`);
-  const bytes = await readFile5(record.backupFile);
+  const bytes = await readFile4(record.backupFile);
   if (record.beforeHash === null) throw new Error(`MISSING_BEFORE_HASH: ${record.targetPath}`);
   if (sha256(bytes) !== record.beforeHash) throw new Error(`BACKUP_HASH_MISMATCH: ${record.backupFile}`);
   return bytes;
@@ -8931,88 +8822,109 @@ async function classifyRecord(record, force) {
   }
   throw new Error(`UNSUPPORTED_ROLLBACK_ACTION: ${String(record.action)}`);
 }
+function validateJournalPaths(stateDir, journal, roots) {
+  const backupRoot = resolve4(join5(stateDir, "backups", journal.journalId));
+  const rootPaths = /* @__PURE__ */ new Map();
+  const allowedRoots = /* @__PURE__ */ new Map();
+  if (roots !== void 0) {
+    for (const root of roots) if (root.confirmed) allowedRoots.set(root.id, resolve4(root.path));
+  }
+  for (const record of journal.records) {
+    const rootPath = recordRootPath(record);
+    const rel = canonicalizeRelativePath(record.relativePath);
+    if (!rel.ok || rel.path !== record.relativePath) throw new Error(`JOURNAL_MALFORMED: invalid relativePath (${record.relativePath})`);
+    const expectedTarget = resolve4(rootPath, ...rel.path.split("/"));
+    if (resolve4(record.targetPath) !== expectedTarget || expectedTarget === rootPath) {
+      throw new Error(`JOURNAL_MALFORMED: targetPath does not match rootId/relativePath (${record.targetPath})`);
+    }
+    if (roots !== void 0 && allowedRoots.get(record.rootId) !== rootPath) throw new Error(`JOURNAL_ROOT_MISMATCH: ${record.rootId}`);
+    if (record.tempFile !== null) {
+      const temp = resolve4(record.tempFile);
+      if (temp === rootPath || !isPathWithin(rootPath, temp)) throw new Error(`JOURNAL_MALFORMED: tempFile is outside its root (${record.tempFile})`);
+    }
+    if (record.backupFile !== null) {
+      const backup = resolve4(record.backupFile);
+      if (backup === backupRoot || !isPathWithin(backupRoot, backup)) throw new Error(`JOURNAL_MALFORMED: backupFile is outside the journal backup directory (${record.backupFile})`);
+    }
+    rootPaths.set(record, rootPath);
+  }
+  const allowed = [...new Set(rootPaths.values())];
+  for (const dir2 of journal.createdDirs) {
+    const dirAbs = resolve4(dir2);
+    if (!allowed.some((rootPath) => dirAbs !== rootPath && isPathWithin(rootPath, dirAbs))) {
+      throw new Error(`JOURNAL_MALFORMED: created directory is outside its roots (${dir2})`);
+    }
+  }
+  if (journal.previousStateFile !== null) {
+    const stateBackup = resolve4(journal.previousStateFile);
+    if (stateBackup === backupRoot || !isPathWithin(backupRoot, stateBackup)) {
+      throw new Error("JOURNAL_MALFORMED: previousStateFile is outside the journal backup directory");
+    }
+  }
+  return rootPaths;
+}
 async function rollbackJournalObject(stateDir, journal, options = {}) {
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
-  if (journal.state === "rolled-back") {
-    return { ok: true, journalId: journal.journalId, restored: [], removed: [] };
-  }
+  if (journal.state === "rolled-back") return { ok: true, journalId: journal.journalId, restored: [], removed: [] };
   const force = options.force === true;
   try {
-    const work = [];
-    for (const record of [...journal.records].reverse()) {
+    const rootPaths = validateJournalPaths(stateDir, journal, options.roots);
+    const safety = new PathSafety();
+    const work = await mapLimit([...journal.records].reverse(), IO_CONCURRENCY, async (record) => {
       const disposition = await classifyRecord(record, force);
-      if (disposition !== "skip") {
-        await assertParentWithinRoot(recordRootPath(record), record.targetPath);
-      }
-      if (disposition === "restore-update") {
-        if (record.backupFile === null) throw new Error(`MISSING_BACKUP: ${record.targetPath}`);
-        await readBackup(record);
-      }
-      work.push({ record, disposition });
-    }
+      const rootPath = rootPaths.get(record);
+      if (disposition !== "skip") await safety.assertParent(rootPath, record.targetPath);
+      if (disposition !== "restore-update") return { record, disposition };
+      if (record.backupFile === null) throw new Error(`MISSING_BACKUP: ${record.targetPath}`);
+      const backupBytes = await readBackup(record);
+      return { record, disposition, backupBytes, backupMode: (await stat3(record.backupFile)).mode & 511 };
+    });
     const restored = [];
     const removed = [];
     for (const item of work) {
       const record = item.record;
+      const rootPath = rootPaths.get(record);
       if (item.disposition === "restore-update") {
         if (await classifyRecord(record, force) === "restore-update") {
-          const bytes = await readBackup(record);
-          await assertParentWithinRoot(recordRootPath(record), record.targetPath);
-          const currentMode = await stat3(record.targetPath).then((info) => info.mode & 511).catch((error) => {
-            if (isErrno(error, "ENOENT") && record.backupFile !== null) {
-              return stat3(record.backupFile).then((info) => info.mode & 511);
-            }
-            throw error;
-          });
-          await atomicWriteFile(record.targetPath, bytes, currentMode);
-          if (await hashRegularFile(record.targetPath) !== record.beforeHash) {
-            throw new Error(`ROLLBACK_VERIFY_FAILED: ${record.targetPath}`);
-          }
+          await assertParentWithinRoot(rootPath, record.targetPath);
+          await atomicWriteFile(record.targetPath, item.backupBytes, item.backupMode);
+          if (await hashRegularFile(record.targetPath) !== record.beforeHash) throw new Error(`ROLLBACK_VERIFY_FAILED: ${record.targetPath}`);
+          await assertParentWithinRoot(rootPath, record.targetPath);
           restored.push(record.targetPath);
         }
       } else if (item.disposition === "remove-create") {
         if (await classifyRecord(record, force) === "remove-create") {
-          await assertParentWithinRoot(recordRootPath(record), record.targetPath);
-          await rm3(record.targetPath, { force: true });
-          if (await pathExists(record.targetPath)) {
-            throw new Error(`ROLLBACK_REMOVE_FAILED: ${record.targetPath}`);
-          }
+          await assertParentWithinRoot(rootPath, record.targetPath);
+          await rm4(record.targetPath, { force: true });
+          if (await pathExists(record.targetPath)) throw new Error(`ROLLBACK_REMOVE_FAILED: ${record.targetPath}`);
+          await assertParentWithinRoot(rootPath, record.targetPath);
           removed.push(record.targetPath);
         }
       }
       if (record.tempFile !== null) {
-        await assertParentWithinRoot(recordRootPath(record), record.tempFile);
-        await rm3(record.tempFile, { force: true }).catch(() => void 0);
+        await assertParentWithinRoot(rootPath, record.tempFile);
+        await rm4(record.tempFile, { force: true }).catch(() => void 0);
         record.tempFile = null;
       }
     }
-    for (const dir of [...journal.createdDirs].reverse()) {
+    for (const dir2 of [...journal.createdDirs].reverse()) {
       try {
-        await rmdir(dir);
+        await rmdir(dir2);
       } catch (error) {
         if (!isErrno(error, "ENOENT") && !isErrno(error, "ENOTEMPTY") && !isErrno(error, "EEXIST")) throw error;
       }
     }
     if (journal.previousStateFile !== null) {
-      if (journal.previousStateExisted) {
-        const bytes = await readFile5(journal.previousStateFile);
-        await atomicWriteFile(stateFilePath(stateDir), bytes);
-      } else {
-        await rm3(stateFilePath(stateDir), { force: true });
-      }
+      if (journal.previousStateExisted) await atomicWriteFile(stateFilePath(stateDir), await readFile4(journal.previousStateFile));
+      else await rm4(stateFilePath(stateDir), { force: true });
     }
     journal.state = "rolled-back";
     journal.finishedAt = now().toISOString();
     await writeJournal(stateDir, journal);
+    await pruneHistory(stateDir).catch(() => void 0);
     return { ok: true, journalId: journal.journalId, restored, removed };
   } catch (error) {
-    return {
-      ok: false,
-      journalId: journal.journalId,
-      restored: [],
-      removed: [],
-      error: failureMessage(error)
-    };
+    return { ok: false, journalId: journal.journalId, restored: [], removed: [], error: failureMessage(error) };
   }
 }
 async function rollbackJournal(stateDir, journalId, options = {}) {
@@ -9030,16 +8942,9 @@ async function rollbackJournal(stateDir, journalId, options = {}) {
     };
   }
   try {
-    const journal = await readJournal(stateDir, journalId);
-    return await rollbackJournalObject(stateDir, journal, options);
+    return await rollbackJournalObject(stateDir, await readJournal(stateDir, journalId), options);
   } catch (error) {
-    return {
-      ok: false,
-      journalId,
-      restored: [],
-      removed: [],
-      error: failureMessage(error)
-    };
+    return { ok: false, journalId, restored: [], removed: [], error: failureMessage(error) };
   } finally {
     await lock.release().catch(() => void 0);
   }
@@ -9047,31 +8952,24 @@ async function rollbackJournal(stateDir, journalId, options = {}) {
 
 // packages/core/src/verify.ts
 var import_yaml = __toESM(require_dist(), 1);
-import { readFile as readFile6 } from "node:fs/promises";
 import { extname as extname2 } from "node:path";
+var check = (code, ok, target, message) => ({ code, ok, target, message });
 function preflightPlan(plan) {
-  const reasons = [];
   const validation = validateSyncPlan(plan);
   if (!validation.ok) {
-    reasons.push(`invalid-plan:${validation.errors[0] ?? "malformed"}`);
+    const reasons2 = [`invalid-plan:${validation.errors[0] ?? "malformed"}`];
     const rawBlockers = plan?.blockers;
-    if (Array.isArray(rawBlockers) && rawBlockers.length > 0) {
-      reasons.push(`blockers:${rawBlockers.length}`);
-    }
-    return { ok: false, reasons };
+    if (Array.isArray(rawBlockers) && rawBlockers.length > 0) reasons2.push(`blockers:${rawBlockers.length}`);
+    return { ok: false, reasons: reasons2 };
   }
   const normalized = validation.plan;
-  if (normalized.mode !== "config-only" && normalized.mode !== "config-and-plugins") {
-    reasons.push(`unsupported-mode:${normalized.mode}`);
-  }
+  const reasons = [];
+  if (normalized.mode !== "config-only" && normalized.mode !== "config-and-plugins") reasons.push(`unsupported-mode:${normalized.mode}`);
   if (normalized.blockers.length > 0) reasons.push(`blockers:${normalized.blockers.length}`);
   if (normalized.summary.conflict > 0) reasons.push(`conflicts:${normalized.summary.conflict}`);
   if (normalized.summary.blocked > 0) reasons.push(`blocked:${normalized.summary.blocked}`);
   if (normalized.summary.delete > 0) reasons.push("deletes-disabled");
   return { ok: reasons.length === 0, reasons };
-}
-function check(code, ok, target, message) {
-  return { code, ok, target, message };
 }
 function safetyCode(error) {
   const message = error instanceof Error ? error.message : String(error);
@@ -9080,10 +8978,8 @@ function safetyCode(error) {
   }
   return "PATH_ESCAPE";
 }
-async function verifyFileSyntax(absolutePath, relativePath, target) {
+function verifyTextSyntax(relativePath, text, target) {
   const ext = extname2(relativePath).toLowerCase();
-  if (ext !== ".json" && ext !== ".yaml" && ext !== ".yml") return [];
-  const text = await readFile6(absolutePath, "utf8");
   if (ext === ".json") {
     try {
       JSON.parse(text.replace(/^\uFEFF/, ""));
@@ -9092,200 +8988,125 @@ async function verifyFileSyntax(absolutePath, relativePath, target) {
       return [check("SYNTAX_ERROR", false, target, `JSON parse failed: ${error instanceof Error ? error.message : String(error)}`)];
     }
   }
+  if (ext !== ".yaml" && ext !== ".yml") return [];
   try {
     const document = (0, import_yaml.parseDocument)(text);
-    if (document.errors.length > 0) {
-      return [check(
-        "SYNTAX_ERROR",
-        false,
-        target,
-        `YAML parse failed: ${document.errors.map((error) => error.message).join("; ")}`
-      )];
-    }
-    return [check("SYNTAX_OK", true, target, "YAML parsed successfully.")];
+    if (document.errors.length === 0) return [check("SYNTAX_OK", true, target, "YAML parsed successfully.")];
+    return [check("SYNTAX_ERROR", false, target, `YAML parse failed: ${document.errors.map((error) => error.message).join("; ")}`)];
   } catch (error) {
     return [check("SYNTAX_ERROR", false, target, `YAML parse failed: ${error instanceof Error ? error.message : String(error)}`)];
   }
 }
+async function verifyOne(resolver, safety, rootId, relativePath, targetPath, hash, missingCode = "MISSING_REMOTE_HASH") {
+  const target = `${rootId}|${relativePath}`;
+  const resolved = resolver.resolve(rootId, relativePath);
+  if (!resolved.ok) return [check(resolved.code, false, target, resolved.message)];
+  if (hash === void 0) {
+    return [check(missingCode, false, target, missingCode === "HASH_MISMATCH" ? `Expected null, got file content.` : "Plan entry has no remote hash.")];
+  }
+  const root = resolver.getRoot(rootId);
+  if (root === void 0) return [check("ROOT_UNMAPPED", false, target, `Root "${rootId}" is not mapped.`)];
+  try {
+    await safety.assertParent(root.path, targetPath ?? resolved.absolutePath);
+  } catch (error) {
+    return [check(safetyCode(error), false, target, error instanceof Error ? error.message : String(error))];
+  }
+  if (targetPath !== void 0 && targetPath !== resolved.absolutePath) {
+    return [check("TARGET_PATH_CHANGED", false, target, "Journal target path no longer matches the root map.")];
+  }
+  try {
+    const file2 = await readRegularFile(resolved.absolutePath);
+    if (file2 === void 0) return [check("FILE_MISSING", false, target, "Target file does not exist.")];
+    if (file2.hash !== hash) return [check("HASH_MISMATCH", false, target, `Expected ${hash}, got ${file2.hash}.`)];
+    return [check("HASH_MATCH", true, target, "File hash matches the manifest."), ...verifyTextSyntax(relativePath, file2.bytes.toString("utf8"), target)];
+  } catch (error) {
+    if (isErrno(error, "ENOENT")) return [check("FILE_MISSING", false, target, "Target file does not exist.")];
+    return [check("VERIFY_READ_FAILED", false, target, error instanceof Error ? error.message : String(error))];
+  }
+}
 async function verifyPlanFiles(plan, roots) {
   const resolver = new RootResolver(roots);
-  const probe = createFsProbe();
-  const checks = [];
-  for (const entry of plan.entries) {
-    if (entry.action === "blocked" || entry.action === "conflict" || entry.action === "delete") continue;
-    const target = `${entry.rootId}|${entry.relativePath}`;
-    const resolved = resolver.resolve(entry.rootId, entry.relativePath);
-    if (!resolved.ok) {
-      checks.push(check(resolved.code, false, target, resolved.message));
-      continue;
-    }
-    if (entry.remoteHash === void 0) {
-      checks.push(check("MISSING_REMOTE_HASH", false, target, "Plan entry has no remote hash."));
-      continue;
-    }
-    try {
-      const root = resolver.getRoots().find((candidate) => candidate.id === entry.rootId);
-      if (root === void 0) {
-        checks.push(check("ROOT_UNMAPPED", false, target, `Root "${entry.rootId}" is not mapped.`));
-        continue;
-      }
-      try {
-        await assertParentWithinRoot(root.path, resolved.absolutePath);
-      } catch (error) {
-        checks.push(check(
-          safetyCode(error),
-          false,
-          target,
-          error instanceof Error ? error.message : String(error)
-        ));
-        continue;
-      }
-      const actual = await probe.hashOf({
-        rootId: entry.rootId,
-        relativePath: entry.relativePath,
-        absolutePath: resolved.absolutePath
-      });
-      if (actual === void 0) {
-        checks.push(check("FILE_MISSING", false, target, "Target file does not exist."));
-        continue;
-      }
-      if (actual !== entry.remoteHash) {
-        checks.push(check("HASH_MISMATCH", false, target, `Expected ${entry.remoteHash}, got ${actual}.`));
-        continue;
-      }
-      checks.push(check("HASH_MATCH", true, target, "File hash matches the manifest."));
-      checks.push(...await verifyFileSyntax(resolved.absolutePath, entry.relativePath, target));
-    } catch (error) {
-      checks.push(check(
-        "VERIFY_READ_FAILED",
-        false,
-        target,
-        error instanceof Error ? error.message : String(error)
-      ));
-    }
-  }
+  const safety = new PathSafety();
+  const entries = plan.entries.filter((entry) => entry.action !== "blocked" && entry.action !== "conflict" && entry.action !== "delete");
+  const groups = await mapLimit(entries, IO_CONCURRENCY, (entry) => verifyOne(resolver, safety, entry.rootId, entry.relativePath, void 0, entry.remoteHash));
+  const checks = groups.flat();
   return { ok: checks.every((item) => item.ok), checks };
 }
 async function verifyJournalFiles(stateDir, journalId, roots) {
   const journal = await readJournal(stateDir, journalId);
   const resolver = new RootResolver(roots);
-  const checks = [];
-  if (journal.state !== "committed") {
-    checks.push(check("JOURNAL_STATE", false, journalId, `Journal state is ${journal.state}, not committed.`));
-  } else {
-    checks.push(check("JOURNAL_STATE", true, journalId, "Journal is committed."));
-  }
-  for (const record of journal.records) {
-    const target = `${record.rootId}|${record.relativePath}`;
-    if (!record.committed) {
-      if (journal.state === "committed") {
-        checks.push(check("RECORD_NOT_COMMITTED", false, target, "Journal is committed but this record was not committed."));
-      }
-      continue;
+  const safety = new PathSafety();
+  const checks = [journal.state === "committed" ? check("JOURNAL_STATE", true, journalId, "Journal is committed.") : check("JOURNAL_STATE", false, journalId, `Journal state is ${journal.state}, not committed.`)];
+  const active = journal.records.filter((record) => {
+    if (record.committed) return true;
+    if (journal.state === "committed") {
+      checks.push(check("RECORD_NOT_COMMITTED", false, `${record.rootId}|${record.relativePath}`, "Journal is committed but this record was not committed."));
     }
-    const resolved = resolver.resolve(record.rootId, record.relativePath);
-    if (!resolved.ok) {
-      checks.push(check(resolved.code, false, target, resolved.message));
-      continue;
-    }
-    if (resolved.absolutePath !== record.targetPath) {
-      checks.push(check("TARGET_PATH_CHANGED", false, target, "Journal target path no longer matches the root map."));
-      continue;
-    }
-    try {
-      const root = resolver.getRoots().find((candidate) => candidate.id === record.rootId);
-      if (root === void 0) {
-        checks.push(check("ROOT_UNMAPPED", false, target, `Root "${record.rootId}" is not mapped.`));
-        continue;
-      }
-      try {
-        await assertParentWithinRoot(root.path, record.targetPath);
-      } catch (error) {
-        checks.push(check(
-          safetyCode(error),
-          false,
-          target,
-          error instanceof Error ? error.message : String(error)
-        ));
-        continue;
-      }
-      const actual = await hashRegularFile(record.targetPath);
-      if (actual === void 0) {
-        checks.push(check("FILE_MISSING", false, target, "Journal target is missing."));
-        continue;
-      }
-      if (record.afterHash === null || actual !== record.afterHash) {
-        checks.push(check("HASH_MISMATCH", false, target, `Expected ${record.afterHash ?? "null"}, got ${actual}.`));
-        continue;
-      }
-      checks.push(check("HASH_MATCH", true, target, "Journal target matches afterHash."));
-      checks.push(...await verifyFileSyntax(record.targetPath, record.relativePath, target));
-    } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        checks.push(check("FILE_MISSING", false, target, "Journal target is missing."));
-      } else {
-        checks.push(check(
-          "VERIFY_READ_FAILED",
-          false,
-          target,
-          error instanceof Error ? error.message : String(error)
-        ));
-      }
-    }
-  }
+    return false;
+  });
+  const groups = await mapLimit(active, IO_CONCURRENCY, (record) => verifyOne(
+    resolver,
+    safety,
+    record.rootId,
+    record.relativePath,
+    record.targetPath,
+    record.afterHash ?? void 0,
+    record.afterHash === null ? "HASH_MISMATCH" : "MISSING_REMOTE_HASH"
+  ));
+  for (const group of groups) checks.push(...group);
   return { ok: checks.every((item) => item.ok), checks };
 }
 
 // packages/core/src/apply.ts
-async function ensureDirWithinRoot(rootPath, dirPath, createdDirs) {
+async function ensureDirWithinRoot(rootPath, dirPath, createdDirs, safety) {
   const rootAbs = resolve5(rootPath);
-  let cursor = resolve5(dirPath);
+  const dirAbs = resolve5(dirPath);
+  if (safety.knowsDirectory(dirAbs)) return;
+  if (dirAbs !== rootAbs && !isPathWithin(rootAbs, dirAbs)) throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootPath}`);
+  const rootReal = await safety.rootReal(rootAbs);
   const missing = [];
+  let cursor = dirAbs;
   for (let depth = 0; depth < 256; depth += 1) {
+    if (safety.knowsDirectory(cursor)) break;
     try {
       const info = await stat4(cursor);
       if (!info.isDirectory()) throw new Error(`NOT_A_DIRECTORY: ${cursor}`);
       break;
     } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        missing.push(cursor);
-        const parent = dirname4(cursor);
-        if (parent === cursor) throw new Error(`ROOT_NOT_FOUND: ${rootAbs}`);
-        cursor = parent;
-        continue;
-      }
-      throw error;
+      if (!isErrno(error, "ENOENT")) throw error;
+      missing.push(cursor);
+      const parent = dirname4(cursor);
+      if (parent === cursor) throw new Error(`ROOT_NOT_FOUND: ${rootAbs}`);
+      cursor = parent;
     }
   }
-  const rootReal = await realpath2(rootAbs).catch(() => {
-    throw new Error(`ROOT_NOT_FOUND: ${rootAbs}`);
-  });
-  const ancestorReal = await realpath2(cursor);
-  if (!isPathWithin(rootReal, ancestorReal)) {
-    throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootAbs}`);
+  if (missing.length > 0) {
+    const ancestorReal = await realpath2(cursor);
+    if (!isPathWithin(rootReal, ancestorReal)) throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootAbs}`);
+    missing.reverse();
+    for (const dir2 of missing) {
+      await mkdir3(dir2);
+      createdDirs.push(dir2);
+    }
   }
-  missing.reverse();
-  for (const dir of missing) {
-    await mkdir4(dir);
-    createdDirs.push(dir);
-  }
-  const finalReal = await realpath2(dirPath);
-  if (!isPathWithin(rootReal, finalReal)) {
-    throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootAbs}`);
-  }
+  const finalReal = await realpath2(dirAbs);
+  if (!isPathWithin(rootReal, finalReal)) throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootAbs}`);
+  safety.remember(dirAbs, finalReal);
 }
+var NOFOLLOW2 = typeof constants2.O_NOFOLLOW === "number" ? constants2.O_NOFOLLOW : 0;
 async function writeTempFile(path, bytes, mode) {
-  const handle = await open2(path, "wx", mode);
+  const handle = await open2(path, constants2.O_WRONLY | constants2.O_CREAT | constants2.O_EXCL | NOFOLLOW2, mode);
   try {
     await handle.writeFile(bytes);
+    await handle.chmod(mode);
     await handle.sync();
+    const info = await handle.stat();
+    return { dev: info.dev, ino: info.ino };
   } finally {
     await handle.close();
   }
 }
-function failureMessage2(error) {
-  return error instanceof Error ? error.message : String(error);
-}
+var failureMessage2 = (error) => error instanceof Error ? error.message : String(error);
 async function applyPlan(options) {
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   let lock;
@@ -9307,61 +9128,50 @@ async function applyPlan(options) {
   }
   let journal;
   let journalWritten = false;
-  let previousState;
+  let backupDir = "";
   try {
     const manifestValidation = validateManifest(options.manifest);
-    if (!manifestValidation.ok) {
-      throw new Error(`MANIFEST_INVALID: ${manifestValidation.errors.join("; ")}`);
-    }
+    if (!manifestValidation.ok) throw new Error(`MANIFEST_INVALID: ${manifestValidation.errors.join("; ")}`);
     const planValidation = validateSyncPlan(options.plan);
-    if (!planValidation.ok) {
-      throw new Error(`PLAN_INVALID: ${planValidation.errors.join("; ")}`);
-    }
+    if (!planValidation.ok) throw new Error(`PLAN_INVALID: ${planValidation.errors.join("; ")}`);
     const plan = planValidation.plan;
-    if (plan.manifestSnapshotId !== options.manifest.snapshotId) {
-      throw new Error("STALE_PLAN: plan snapshot does not match manifest");
-    }
-    if (plan.mode !== options.manifest.mode) {
-      throw new Error("STALE_PLAN: plan mode does not match manifest");
-    }
+    if (plan.manifestSnapshotId !== options.manifest.snapshotId) throw new Error("STALE_PLAN: plan snapshot does not match manifest");
+    if (plan.mode !== options.manifest.mode) throw new Error("STALE_PLAN: plan mode does not match manifest");
     const preflight = preflightPlan(plan);
     if (!preflight.ok) throw new Error(`PLAN_BLOCKED: ${preflight.reasons.join(", ")}`);
     const resolver = new RootResolver(options.roots);
-    const rootById = new Map(resolver.getRoots().map((root) => [root.id, root]));
+    const safety = new PathSafety();
     const baselineState = await readLocalState(options.stateDir);
+    const previousStateExisted = await pathExists(stateFilePath(options.stateDir));
     const manifestFiles = collectManifestFiles(options.manifest);
-    const manifestByTarget = new Map(manifestFiles.map((file) => [targetKey(file.rootId, file.relativePath), file]));
+    const manifestByTarget = new Map(manifestFiles.map((file2) => [targetKey(file2.rootId, file2.relativePath), file2]));
     const planByTarget = new Map(plan.entries.map((entry) => [targetKey(entry.rootId, entry.relativePath), entry]));
     if (planByTarget.size !== manifestFiles.length || manifestByTarget.size !== manifestFiles.length) {
       throw new Error("STALE_PLAN: plan entries do not match manifest files");
     }
-    for (const [key, file] of manifestByTarget) {
+    for (const [key, file2] of manifestByTarget) {
       const entry = planByTarget.get(key);
-      if (entry === void 0 || entry.remoteHash !== file.hash || entry.group !== file.group || entry.id !== file.id || entry.size !== void 0 && entry.size !== file.size) {
+      if (entry === void 0 || entry.remoteHash !== file2.hash || entry.group !== file2.group || entry.id !== file2.id || entry.size !== void 0 && entry.size !== file2.size) {
         throw new Error(`STALE_PLAN: plan entry mismatch for ${key}`);
       }
     }
     const rootsToCheck = new Set(plan.entries.filter((entry) => entry.action !== "blocked").map((entry) => entry.rootId));
-    for (const rootId of rootsToCheck) {
-      const root = rootById.get(rootId);
+    await Promise.all([...rootsToCheck].map(async (rootId) => {
+      const root = resolver.getRoot(rootId);
       if (root === void 0) throw new Error(`ROOT_UNMAPPED: ${rootId}`);
-      const info = await stat4(root.path);
-      if (!info.isDirectory()) throw new Error(`ROOT_NOT_A_DIRECTORY: ${root.path}`);
-      await realpath2(root.path);
-    }
+      await safety.rootReal(root.path);
+    }));
+    const targetEntries = plan.entries.filter((entry) => entry.action === "create" || entry.action === "update" || entry.action === "unchanged");
     const blobByTarget = /* @__PURE__ */ new Map();
-    for (const entry of plan.entries) {
-      if (entry.action !== "create" && entry.action !== "update" && entry.action !== "unchanged") continue;
+    const prechecked = await mapLimit(targetEntries, IO_CONCURRENCY, async (entry) => {
       const key = targetKey(entry.rootId, entry.relativePath);
       const resolved = resolver.resolve(entry.rootId, entry.relativePath);
       if (!resolved.ok) throw new Error(`${resolved.code}: ${resolved.message}`);
       if (entry.remoteHash === void 0) throw new Error(`MISSING_REMOTE_HASH: ${key}`);
-      const root = rootById.get(entry.rootId);
+      const root = resolver.getRoot(entry.rootId);
       if (root === void 0) throw new Error(`ROOT_UNMAPPED: ${entry.rootId}`);
-      if (entry.targetPath !== void 0 && entry.targetPath !== resolved.absolutePath) {
-        throw new Error(`STALE_PLAN_TARGET: ${key}`);
-      }
-      await assertParentWithinRoot(root.path, resolved.absolutePath);
+      if (entry.targetPath !== void 0 && entry.targetPath !== resolved.absolutePath) throw new Error(`STALE_PLAN_TARGET: ${key}`);
+      await safety.assertParent(root.path, resolved.absolutePath);
       const current = await hashRegularFile(resolved.absolutePath);
       if (entry.action === "create") {
         if (current !== void 0) throw new Error(`STALE_PLAN_TARGET: ${key} appeared after planning`);
@@ -9370,31 +9180,34 @@ async function applyPlan(options) {
         if (current === void 0 || entry.localHash === void 0 || current !== entry.localHash || !overwriteEntry && baselineState.files[key]?.hash !== entry.localHash) {
           throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`);
         }
-      } else if (current !== entry.remoteHash) {
-        throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`);
-      }
-      if (entry.action === "create" || entry.action === "update") {
-        const bytes = await options.blobs.read(entry.remoteHash);
-        const manifestFile = manifestByTarget.get(key);
-        if (manifestFile === void 0) throw new Error(`STALE_PLAN: missing manifest file for ${key}`);
-        if (bytes.byteLength !== manifestFile.size) {
-          throw new Error(`BLOB_SIZE_MISMATCH: ${entry.remoteHash}`);
-        }
-        if (sha256(bytes) !== entry.remoteHash) {
-          throw new Error(`BLOB_HASH_MISMATCH: ${entry.remoteHash}`);
-        }
-        blobByTarget.set(key, bytes);
-      }
-    }
+      } else if (current !== entry.remoteHash) throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`);
+      if (entry.action === "unchanged") return { key, bytes: void 0 };
+      const bytes = await options.blobs.read(entry.remoteHash);
+      const manifestFile = manifestByTarget.get(key);
+      if (manifestFile === void 0) throw new Error(`STALE_PLAN: missing manifest file for ${key}`);
+      if (bytes.byteLength !== manifestFile.size) throw new Error(`BLOB_SIZE_MISMATCH: ${entry.remoteHash}`);
+      if (sha256(bytes) !== entry.remoteHash) throw new Error(`BLOB_HASH_MISMATCH: ${entry.remoteHash}`);
+      return { key, bytes };
+    });
+    for (const item of prechecked) if (item.bytes !== void 0) blobByTarget.set(item.key, item.bytes);
     const startedAt = now().toISOString();
     const journalId = `txn-${now().getTime()}-${randomUUID4().slice(0, 8)}`;
-    const records = plan.entries.filter((entry) => entry.action === "create" || entry.action === "update").map((entry) => {
+    backupDir = join6(options.stateDir, "backups", journalId);
+    await mkdir3(backupDir, { recursive: true });
+    const previousStateFile = join6(backupDir, "state.before.json");
+    await atomicWriteFile(previousStateFile, `${JSON.stringify(baselineState, null, 2)}
+`);
+    const records = [];
+    let index = 0;
+    for (const entry of plan.entries) {
+      if (entry.action !== "create" && entry.action !== "update") continue;
       const resolved = resolver.resolve(entry.rootId, entry.relativePath);
       if (!resolved.ok) throw new Error(`${resolved.code}: ${resolved.message}`);
-      const root = rootById.get(entry.rootId);
+      const root = resolver.getRoot(entry.rootId);
       if (root === void 0) throw new Error(`ROOT_UNMAPPED: ${entry.rootId}`);
-      return {
-        targetPath: entry.targetPath ?? resolved.absolutePath,
+      const targetPath = entry.targetPath ?? resolved.absolutePath;
+      records.push({
+        targetPath,
         rootPath: resolve5(root.path),
         rootId: entry.rootId,
         relativePath: entry.relativePath,
@@ -9402,11 +9215,12 @@ async function applyPlan(options) {
         action: entry.action,
         beforeHash: entry.action === "update" ? entry.localHash ?? null : null,
         afterHash: entry.remoteHash ?? null,
-        backupFile: null,
-        tempFile: null,
+        backupFile: entry.action === "update" ? join6(backupDir, `${index}-${basename2(targetPath)}.bak`) : null,
+        tempFile: join6(dirname4(targetPath), `.dsh-config-sync-${journalId}-${index}.tmp`),
         committed: false
-      };
-    });
+      });
+      index += 1;
+    }
     journal = {
       schemaVersion: 1,
       journalId,
@@ -9414,104 +9228,81 @@ async function applyPlan(options) {
       snapshotId: options.manifest.snapshotId,
       startedAt,
       finishedAt: null,
-      state: "prepared",
+      state: "committing",
       records,
       createdDirs: [],
-      previousStateFile: null,
-      previousStateExisted: false
+      previousStateFile,
+      previousStateExisted
     };
-    await writeJournal(options.stateDir, journal);
-    journalWritten = true;
-    const backupDir = join5(options.stateDir, "backups", journalId);
-    await mkdir4(backupDir, { recursive: true });
-    journal.state = "committing";
-    await writeJournal(options.stateDir, journal);
-    const planEntriesByTarget = new Map(plan.entries.map((entry) => [targetKey(entry.rootId, entry.relativePath), entry]));
-    for (let index = 0; index < journal.records.length; index += 1) {
-      const record = journal.records[index];
-      if (record === void 0) continue;
-      const key = targetKey(record.rootId, record.relativePath);
-      const entry = planEntriesByTarget.get(key);
-      if (entry === void 0) throw new Error(`INTERNAL: missing plan entry ${key}`);
-      const resolved = resolver.resolve(record.rootId, record.relativePath);
-      if (!resolved.ok) throw new Error(`${resolved.code}: ${resolved.message}`);
-      const root = resolver.getRoots().find((candidate) => candidate.id === record.rootId);
+    for (const record of records) {
+      const root = resolver.getRoot(record.rootId);
       if (root === void 0) throw new Error(`ROOT_UNMAPPED: ${record.rootId}`);
+      await ensureDirWithinRoot(root.path, dirname4(record.targetPath), journal.createdDirs, safety);
+    }
+    const tempIdentity = /* @__PURE__ */ new Map();
+    await mapLimit(records, IO_CONCURRENCY, async (record) => {
+      const key = targetKey(record.rootId, record.relativePath);
       const bytes = blobByTarget.get(key);
       if (bytes === void 0) throw new Error(`INTERNAL: missing blob for ${key}`);
-      await ensureDirWithinRoot(root.path, dirname4(record.targetPath), journal.createdDirs);
-      await writeJournal(options.stateDir, journal);
-      if (record.action === "update") {
-        const current = await hashRegularFile(record.targetPath);
-        if (current === void 0 || record.beforeHash === null || current !== record.beforeHash) {
-          throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`);
-        }
-        const backupFile = join5(backupDir, `${index}-${basename2(record.targetPath)}.bak`);
-        await copyFile(record.targetPath, backupFile);
-        if (await hashRegularFile(backupFile) !== record.beforeHash) {
-          throw new Error(`BACKUP_VERIFY_FAILED: ${key}`);
-        }
-        record.backupFile = backupFile;
-        await writeJournal(options.stateDir, journal);
-      } else {
-        const current = await hashRegularFile(record.targetPath);
-        if (current !== void 0) throw new Error(`STALE_PLAN_TARGET: ${key} appeared after planning`);
-      }
-      const tempFile = join5(dirname4(record.targetPath), `.dsh-config-sync-${journalId}-${index}.tmp`);
-      record.tempFile = tempFile;
-      await writeJournal(options.stateDir, journal);
-      const mode = record.action === "update" ? (await stat4(record.targetPath)).mode & 511 : 438;
-      await writeTempFile(tempFile, bytes, mode);
-      const currentBeforeRename = await hashRegularFile(record.targetPath);
+      await assertParentWithinRoot(record.rootPath, record.targetPath);
+      const current = await hashRegularFile(record.targetPath);
       if (record.action === "create") {
-        if (currentBeforeRename !== void 0) throw new Error(`STALE_PLAN_TARGET: ${key} appeared before rename`);
-      } else if (currentBeforeRename !== record.beforeHash) {
-        throw new Error(`STALE_PLAN_TARGET: ${key} changed before rename`);
+        if (current !== void 0) throw new Error(`STALE_PLAN_TARGET: ${key} appeared after planning`);
+        await assertParentWithinRoot(record.rootPath, record.targetPath);
+        tempIdentity.set(key, await writeTempFile(record.tempFile, bytes, 438));
+        return;
       }
-      await rename2(tempFile, record.targetPath);
+      if (current === void 0 || record.beforeHash === null || current !== record.beforeHash) {
+        throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`);
+      }
+      const backupFile = record.backupFile;
+      await copyFile(record.targetPath, backupFile);
+      if (await hashRegularFile(backupFile) !== record.beforeHash) throw new Error(`BACKUP_VERIFY_FAILED: ${key}`);
+      const mode = (await stat4(record.targetPath)).mode & 511;
+      await assertParentWithinRoot(record.rootPath, record.targetPath);
+      tempIdentity.set(key, await writeTempFile(record.tempFile, bytes, mode));
+    });
+    await writeJournal(options.stateDir, journal);
+    journalWritten = true;
+    for (const record of records) {
+      const key = targetKey(record.rootId, record.relativePath);
+      await assertParentWithinRoot(record.rootPath, record.targetPath);
+      const current = await hashRegularFile(record.targetPath);
+      if (record.action === "create") {
+        if (current !== void 0) throw new Error(`STALE_PLAN_TARGET: ${key} appeared before rename`);
+      } else if (current !== record.beforeHash) throw new Error(`STALE_PLAN_TARGET: ${key} changed before rename`);
+      await rename3(record.tempFile, record.targetPath);
+      const placed = await lstat3(record.targetPath);
+      const expected = tempIdentity.get(key);
+      if (!placed.isFile() || expected === void 0 || placed.dev !== expected.dev || placed.ino !== expected.ino) {
+        throw new Error(`RENAME_PLACEMENT_MISMATCH: ${key}`);
+      }
+      await assertParentWithinRoot(record.rootPath, record.targetPath);
       record.tempFile = null;
       record.committed = true;
-      await writeJournal(options.stateDir, journal);
     }
     const verify = await verifyPlanFiles(plan, options.roots);
     if (!verify.ok) {
       const failed = verify.checks.filter((item) => !item.ok).map((item) => `${item.code}:${item.target ?? ""}`);
       throw new Error(`VERIFY_FAILED: ${failed.join(", ")}`);
     }
-    previousState = await readLocalState(options.stateDir);
-    const previousStateExisted = await pathExists(stateFilePath(options.stateDir));
-    const previousStateFile = join5(backupDir, "state.before.json");
-    await atomicWriteFile(previousStateFile, `${JSON.stringify(previousState, null, 2)}
-`);
-    journal.previousStateFile = previousStateFile;
-    journal.previousStateExisted = previousStateExisted;
-    await writeJournal(options.stateDir, journal);
     const appliedAt = now().toISOString();
-    const nextFiles = { ...previousState.files };
-    for (const file of manifestFiles) {
-      nextFiles[targetKey(file.rootId, file.relativePath)] = {
-        group: file.group,
-        rootId: file.rootId,
-        relativePath: file.relativePath,
-        hash: file.hash,
+    const nextFiles = { ...baselineState.files };
+    for (const file2 of manifestFiles) {
+      nextFiles[targetKey(file2.rootId, file2.relativePath)] = {
+        group: file2.group,
+        rootId: file2.rootId,
+        relativePath: file2.relativePath,
+        hash: file2.hash,
         appliedAt
       };
     }
-    await writeLocalState(options.stateDir, {
-      schemaVersion: 1,
-      appliedSnapshotId: options.manifest.snapshotId,
-      files: nextFiles
-    });
+    await writeLocalState(options.stateDir, { schemaVersion: 1, appliedSnapshotId: options.manifest.snapshotId, files: nextFiles });
     journal.state = "committed";
     journal.finishedAt = now().toISOString();
     await writeJournal(options.stateDir, journal);
-    return {
-      ok: true,
-      journalId,
-      applied: journal.records.map((record) => record.targetPath),
-      rolledBack: false,
-      verify
-    };
+    await pruneHistory(options.stateDir).catch(() => void 0);
+    return { ok: true, journalId, applied: journal.records.map((record) => record.targetPath), rolledBack: false, verify };
   } catch (error) {
     let rolledBack = false;
     let rollbackError = "";
@@ -9523,16 +9314,19 @@ async function applyPlan(options) {
       } catch (rollbackFailure) {
         rollbackError = failureMessage2(rollbackFailure);
       }
+    } else if (journal !== void 0) {
+      await Promise.all(journal.records.map((record) => record.tempFile === null ? Promise.resolve() : rm5(record.tempFile, { force: true }).catch(() => void 0)));
+      for (const dir2 of [...journal.createdDirs].reverse()) await rmdir2(dir2).catch(() => void 0);
+      if (backupDir !== "") await rm5(backupDir, { recursive: true, force: true }).catch(() => void 0);
     }
     const message = failureMessage2(error);
-    const errorCode2 = rollbackError.length > 0 ? "ROLLBACK_FAILED" : void 0;
     return {
       ok: false,
       journalId: journal?.journalId ?? "",
       applied: [],
       rolledBack,
       error: rollbackError.length > 0 ? `${message}; rollback: ${rollbackError}` : message,
-      ...errorCode2 === void 0 ? {} : { errorCode: errorCode2 }
+      ...rollbackError.length > 0 ? { errorCode: "ROLLBACK_FAILED" } : {}
     };
   } finally {
     if (lock !== void 0) await lock.release().catch(() => void 0);
@@ -9540,72 +9334,83 @@ async function applyPlan(options) {
 }
 
 // packages/core/src/repo.ts
-import { readFile as readFile7, rm as rm4 } from "node:fs/promises";
-import { join as join6 } from "node:path";
-var SNAPSHOT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+import { randomUUID as randomUUID5 } from "node:crypto";
+import { mkdir as mkdir4, open as open3, readdir as readdir3, readFile as readFile5, rm as rm6 } from "node:fs/promises";
+import { dirname as dirname5, join as join7 } from "node:path";
+var GENERATION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+var HASH_PATTERN = /^[0-9a-f]{64}$/;
+var repoManifestPath = (repoDir) => join7(repoDir, "manifest.json");
+var generationRoot = (repoDir, generation) => join7(repoDir, "generations", generation);
+function repoFilePath(repoDir, generation, rootId, relativePath) {
+  return join7(generationRoot(repoDir, generation), encodeURIComponent(rootId), ...relativePath.split("/"));
+}
 function assertHash(hash) {
-  if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error(`Invalid blob hash: ${hash}`);
+  if (!HASH_PATTERN.test(hash)) throw new Error(`Invalid blob hash: ${hash}`);
 }
-function repoBlobPath(repoDir, hash) {
-  assertHash(hash);
-  return join6(repoDir, "blobs", hash);
-}
-function repoManifestPath(repoDir) {
-  return join6(repoDir, "manifest.json");
-}
-function repoFilePath(repoDir, rootId, relativePath) {
-  return join6(repoDir, encodeURIComponent(rootId), ...relativePath.split("/"));
-}
-function legacySnapshotFilePath(repoDir, snapshotId, rootId, relativePath) {
-  if (!SNAPSHOT_ID_PATTERN.test(snapshotId)) return void 0;
-  return join6(repoDir, "snapshots", snapshotId, encodeURIComponent(rootId), ...relativePath.split("/"));
-}
-async function readLegacyBlob(repoDir, hash) {
-  const bytes = await readFile7(repoBlobPath(repoDir, hash));
-  if (sha256(bytes) !== hash) throw new Error(`\u5FEB\u7167\u6570\u636E\u6821\u9A8C\u5931\u8D25\uFF1A${hash}`);
-  return bytes;
-}
-function createSnapshotBlobSource(repoDir, manifest) {
-  const candidates = /* @__PURE__ */ new Map();
-  for (const file of collectManifestFiles(manifest)) {
-    const label = `${file.rootId}/${file.relativePath}`;
-    const paths = [{ path: repoFilePath(repoDir, file.rootId, file.relativePath), label }];
-    const legacy = legacySnapshotFilePath(repoDir, manifest.snapshotId, file.rootId, file.relativePath);
-    if (legacy !== void 0) paths.push({ path: legacy, label });
-    const list = candidates.get(file.hash);
-    if (list === void 0) candidates.set(file.hash, paths);
-    else list.push(...paths);
+async function writeDurableFile(filePath, bytes) {
+  const handle = await open3(filePath, "wx", 384);
+  try {
+    await handle.writeFile(bytes);
+    await handle.sync();
+  } finally {
+    await handle.close();
   }
+}
+async function syncDirectory(path) {
+  let handle;
+  try {
+    handle = await open3(path, "r");
+    await handle.sync();
+  } catch {
+  } finally {
+    await handle?.close().catch(() => void 0);
+  }
+}
+function readBlobSource(repoDir, manifest, generation) {
+  const candidates = /* @__PURE__ */ new Map();
+  for (const file2 of collectManifestFiles(manifest)) {
+    const label = `${file2.rootId}/${file2.relativePath}`;
+    const entry = { path: repoFilePath(repoDir, generation, file2.rootId, file2.relativePath), label };
+    const list = candidates.get(file2.hash);
+    if (list === void 0) candidates.set(file2.hash, [entry]);
+    else list.push(entry);
+  }
+  const cache = /* @__PURE__ */ new Map();
   return {
     async read(hash) {
       assertHash(hash);
-      for (const candidate of candidates.get(hash) ?? []) {
-        let bytes;
+      const cached = cache.get(hash);
+      if (cached !== void 0) return cached;
+      const list = candidates.get(hash);
+      if (list === void 0) throw new Error(`Blob is not referenced by the manifest: ${hash}`);
+      let mismatch;
+      for (const candidate of list) {
         try {
-          bytes = await readFile7(candidate.path);
+          const bytes = await readFile5(candidate.path);
+          if (sha256(bytes) === hash) {
+            cache.set(hash, bytes);
+            return bytes;
+          }
+          mismatch = candidate.label;
         } catch (error) {
-          if (isErrno(error, "ENOENT")) continue;
-          throw error;
+          if (!isErrno(error, "ENOENT")) throw error;
         }
-        if (sha256(bytes) !== hash) throw new Error(`\u5FEB\u7167\u6587\u4EF6\u6821\u9A8C\u5931\u8D25\uFF1A${candidate.label}\uFF08\u53EF\u80FD\u88AB\u4FEE\u6539\u6216\u6362\u884C\u8F6C\u6362\uFF09`);
-        return bytes;
       }
-      return readLegacyBlob(repoDir, hash);
+      throw new Error(`\u5FEB\u7167\u6587\u4EF6\u6821\u9A8C\u5931\u8D25\uFF1A${mismatch ?? list[0].label}\uFF08\u53EF\u80FD\u88AB\u4FEE\u6539\u6216\u6362\u884C\u8F6C\u6362\uFF09`);
     }
   };
 }
 async function readRepoManifest(repoDir) {
-  const text = await readFile7(repoManifestPath(repoDir), "utf8");
-  const parsed = parseManifest(text);
+  const parsed = parseManifest(await readFile5(repoManifestPath(repoDir), "utf8"));
   if (!parsed.ok) throw new Error(`Invalid manifest: ${parsed.errors.join("; ")}`);
   return parsed.manifest;
 }
 async function readSnapshot(repoDir) {
   const manifest = await readRepoManifest(repoDir);
-  return {
-    manifest,
-    blobs: createSnapshotBlobSource(repoDir, manifest)
-  };
+  if (manifest.generation === void 0 || !GENERATION_PATTERN.test(manifest.generation)) {
+    throw new Error("Snapshot repository layout is outdated; recapture the configuration to publish a versioned generation");
+  }
+  return { manifest, blobs: readBlobSource(repoDir, manifest, manifest.generation) };
 }
 async function writeSnapshot(repoDir, manifest, blobs) {
   const validation = validateManifest(manifest);
@@ -9614,38 +9419,62 @@ async function writeSnapshot(repoDir, manifest, blobs) {
   try {
     previous = await readRepoManifest(repoDir);
   } catch (error) {
-    if (!isErrno(error, "ENOENT")) previous = void 0;
+    if (!isErrno(error, "ENOENT")) throw error;
   }
   const files = collectManifestFiles(manifest);
-  const newKeys = new Set(files.map((file) => `${file.rootId}|${file.relativePath}`));
-  for (const file of files) {
-    const bytes = blobs.get(file.hash);
-    if (bytes === void 0) throw new Error(`Missing content for ${file.rootId}|${file.relativePath}`);
-    assertHash(file.hash);
-    if (sha256(bytes) !== file.hash || bytes.byteLength !== file.size) {
-      throw new Error(`Content does not match manifest: ${file.rootId}|${file.relativePath}`);
+  const verified = /* @__PURE__ */ new Set();
+  for (const file2 of files) {
+    const bytes = blobs.get(file2.hash);
+    if (bytes === void 0) throw new Error(`Missing content for ${file2.rootId}|${file2.relativePath}`);
+    assertHash(file2.hash);
+    if (verified.has(file2.hash)) {
+      if (bytes.byteLength !== file2.size) throw new Error(`Content does not match manifest: ${file2.rootId}|${file2.relativePath}`);
+      continue;
     }
-    await atomicWriteFile(repoFilePath(repoDir, file.rootId, file.relativePath), bytes);
-  }
-  if (previous !== void 0) {
-    for (const file of collectManifestFiles(previous)) {
-      if (newKeys.has(`${file.rootId}|${file.relativePath}`)) continue;
-      await rm4(repoFilePath(repoDir, file.rootId, file.relativePath), { force: true });
+    if (sha256(bytes) !== file2.hash || bytes.byteLength !== file2.size) {
+      throw new Error(`Content does not match manifest: ${file2.rootId}|${file2.relativePath}`);
     }
+    verified.add(file2.hash);
   }
-  await atomicWriteFile(repoManifestPath(repoDir), serializeManifest(manifest));
-  await rm4(join6(repoDir, "snapshots"), { recursive: true, force: true }).catch(() => void 0);
-  await rm4(join6(repoDir, "blobs"), { recursive: true, force: true }).catch(() => void 0);
+  const generation = `gen-${Date.now()}-${randomUUID5().slice(0, 12)}`;
+  const published = { ...manifest, generation };
+  const publishedValidation = validateManifest(published);
+  if (!publishedValidation.ok) throw new Error(`Invalid generated manifest: ${publishedValidation.errors.join("; ")}`);
+  const root = generationRoot(repoDir, generation);
+  const dirs = [.../* @__PURE__ */ new Set([root, ...files.map((file2) => dirname5(repoFilePath(repoDir, generation, file2.rootId, file2.relativePath)))])];
+  await mapLimit(dirs, IO_CONCURRENCY, (dir2) => mkdir4(dir2, { recursive: true }));
+  await mapLimit(files, IO_CONCURRENCY, (file2) => writeDurableFile(
+    repoFilePath(repoDir, generation, file2.rootId, file2.relativePath),
+    blobs.get(file2.hash)
+  ));
+  for (const dir2 of [...dirs, join7(repoDir, "generations")].sort((a, b) => b.length - a.length)) {
+    await syncDirectory(dir2);
+  }
+  await atomicWriteFile(repoManifestPath(repoDir), serializeManifest(published));
+  await syncDirectory(repoDir);
+  const obsoleteRoots = previous === void 0 ? [] : [...new Set(previous.rootsUsed)];
+  if (previous !== void 0 && previous.generation === void 0) {
+    await mapLimit(obsoleteRoots, IO_CONCURRENCY, (rootId) => rm6(join7(repoDir, encodeURIComponent(rootId)), { recursive: true, force: true }));
+  }
+  await Promise.all([
+    rm6(join7(repoDir, "snapshots"), { recursive: true, force: true }).catch(() => void 0),
+    rm6(join7(repoDir, "blobs"), { recursive: true, force: true }).catch(() => void 0)
+  ]);
+  const generationsDir = join7(repoDir, "generations");
+  const entries = await readdir3(generationsDir, { withFileTypes: true }).catch(() => []);
+  const keep = /* @__PURE__ */ new Set([generation, ...previous?.generation === void 0 ? [] : [previous.generation]]);
+  await mapLimit(entries.filter((entry) => entry.isDirectory() && !keep.has(entry.name)), IO_CONCURRENCY, (entry) => rm6(join7(generationsDir, entry.name), { recursive: true, force: true }).catch(() => void 0));
 }
 
 // packages/core/src/git-sync.ts
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir as mkdir5, readFile as readFile8, stat as stat5, writeFile as writeFile2 } from "node:fs/promises";
-import { join as join7, resolve as resolve6 } from "node:path";
+import { mkdir as mkdir5, readFile as readFile6, realpath as realpath3, stat as stat5, writeFile as writeFile2 } from "node:fs/promises";
+import { dirname as dirname6, join as join8, resolve as resolve6 } from "node:path";
 import { promisify } from "node:util";
 var execFileAsync = promisify(execFile);
 var GIT_TIMEOUT_MS = 15 * 6e4;
+var INVISIBLE_PATH_CHARS = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 var GitConflictError = class extends Error {
   constructor(message = "remote contains commits not present locally") {
     super(message);
@@ -9653,12 +9482,10 @@ var GitConflictError = class extends Error {
   }
 };
 function validateGitBranch(branch) {
-  if (branch.length === 0 || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) || branch.includes("..") || branch.includes("//") || branch.endsWith("/") || branch.endsWith(".lock")) {
-    throw new Error(`Invalid branch name: ${branch}`);
-  }
+  const segments = branch.split("/");
+  if (branch.length === 0 || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) || branch.includes("..") || branch.includes("//") || branch.endsWith("/") || segments.some((s) => s.length === 0 || s.startsWith(".") || s.endsWith(".lock") || s.endsWith("."))) throw new Error(`Invalid branch name: ${branch}`);
   return branch;
 }
-var INVISIBLE_PATH_CHARS = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 function sanitizeSshKeyPath(input) {
   let value = input.replace(INVISIBLE_PATH_CHARS, "").trim();
   if (value.startsWith('"') && value.endsWith('"') || value.startsWith("'") && value.endsWith("'")) {
@@ -9668,14 +9495,21 @@ function sanitizeSshKeyPath(input) {
 }
 function normalizeGitRemoteUrl(input) {
   const value = input.trim();
+  const invalid2 = "Git remote must be owner/repo, https://, ssh://, file:// or git@host:path";
   if (value.length === 0) throw new Error("GitHub repository URL is required");
-  if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {
-    return `https://github.com/${value}.git`;
-  }
-  if (/^(https:\/\/|ssh:\/\/|file:\/\/|git@[^:\s]+:)\S+$/i.test(value)) {
+  if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) return `https://github.com/${value}.git`;
+  if (/^https:\/\//i.test(value)) {
+    let parsed;
+    try {
+      parsed = new URL(value);
+    } catch {
+      throw new Error(invalid2);
+    }
+    if (parsed.username.length > 0 || parsed.password.length > 0) throw new Error("Git remote URL must not contain embedded credentials");
     return value;
   }
-  throw new Error("Git remote must be owner/repo, https://, ssh://, file:// or git@host:path");
+  if (/^(ssh:\/\/|file:\/\/|git@[^:\s]+:)\S+$/i.test(value)) return value;
+  throw new Error(invalid2);
 }
 async function isDirectory(path) {
   try {
@@ -9691,17 +9525,24 @@ async function isFile(path) {
     return false;
   }
 }
+async function samePath(a, b) {
+  const normalize = async (path) => {
+    const real = await realpath3(path).catch(() => resolve6(path));
+    return process.platform === "win32" ? real.toLowerCase() : real;
+  };
+  return await normalize(a) === await normalize(b);
+}
+var shellQuote = (value) => `'${value.replace(/'/g, "'\\''")}'`;
 function gitEnv(sshKeyPath) {
-  const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+  const env = { ...process.env };
+  for (const key2 of Object.keys(env)) if (key2.startsWith("GIT_")) delete env[key2];
+  env.GIT_TERMINAL_PROMPT = "0";
   let sshCommand = "ssh";
-  if (process.platform === "win32") {
-    const systemSsh = "C:/Windows/System32/OpenSSH/ssh.exe";
-    if (existsSync(systemSsh)) sshCommand = systemSsh;
-  }
+  if (process.platform === "win32" && existsSync("C:/Windows/System32/OpenSSH/ssh.exe")) sshCommand = "C:/Windows/System32/OpenSSH/ssh.exe";
   const key = sanitizeSshKeyPath(sshKeyPath ?? "");
   if (key.length > 0) {
-    if (/[\r\n"]/.test(key)) throw new Error("SSH key path contains unsupported characters");
-    sshCommand += ` -i "${resolve6(key).replace(/\\/g, "/")}" -o IdentitiesOnly=yes`;
+    if (/[\u0000-\u001f]/.test(key)) throw new Error("SSH key path contains unsupported characters");
+    sshCommand += ` -i ${shellQuote(resolve6(key).replace(/\\/g, "/"))} -o IdentitiesOnly=yes`;
   }
   env.GIT_SSH_COMMAND = sshCommand;
   return env;
@@ -9717,9 +9558,8 @@ async function runGit(repoPath, args, sshKeyPath) {
     return { exitCode: 0, stdout: String(result.stdout ?? ""), stderr: String(result.stderr ?? "") };
   } catch (error) {
     const failure = error;
-    const exitCode = typeof failure.code === "number" ? failure.code : 1;
     return {
-      exitCode,
+      exitCode: typeof failure.code === "number" ? failure.code : 1,
       stdout: String(failure.stdout ?? ""),
       stderr: failure.killed ? `Git command timed out after ${GIT_TIMEOUT_MS} ms` : String(failure.stderr ?? failure.message ?? error)
     };
@@ -9735,224 +9575,218 @@ async function checkedGit(repoPath, args, action, sshKeyPath) {
   if (result.exitCode !== 0) throw gitFailure(action, result);
   return `${result.stdout}${result.stderr}`.trim();
 }
+async function isTopLevelRepository(repoPath) {
+  const top = await runGit(repoPath, ["rev-parse", "--show-toplevel"]);
+  return top.exitCode === 0 && top.stdout.trim().length > 0 && await samePath(top.stdout.trim(), repoPath);
+}
 async function ensureRepository(config) {
   if (config.repoPath.trim().length === 0) throw new Error("repoPath is not configured");
   const remoteUrl = normalizeGitRemoteUrl(config.remoteUrl);
   const branch = validateGitBranch(config.branch?.trim() || "main");
   const sshKeyPath = sanitizeSshKeyPath(config.sshKeyPath ?? "");
-  if (sshKeyPath.length > 0 && !await isFile(resolve6(sshKeyPath))) {
-    throw new Error(`SSH key file not found: ${sshKeyPath}`);
-  }
+  if (sshKeyPath.length > 0 && !await isFile(resolve6(sshKeyPath))) throw new Error(`SSH key file not found: ${sshKeyPath}`);
   const repoPath = resolve6(config.repoPath);
   if (!await isDirectory(repoPath)) await mkdir5(repoPath, { recursive: true });
-  const inside = await runGit(repoPath, ["rev-parse", "--is-inside-work-tree"]);
-  if (inside.exitCode !== 0 || inside.stdout.trim() !== "true") {
-    await checkedGit(repoPath, ["init"], "git init");
-  }
+  const top = await runGit(repoPath, ["rev-parse", "--show-toplevel"]);
+  if (top.exitCode === 0 && top.stdout.trim().length > 0) {
+    if (!await samePath(top.stdout.trim(), repoPath)) throw new Error("repoPath is inside another Git repository; choose an independent directory");
+  } else await checkedGit(repoPath, ["init"], "git init");
   const head = await runGit(repoPath, ["rev-parse", "--verify", "HEAD"]);
-  if (head.exitCode !== 0) {
-    await checkedGit(repoPath, ["symbolic-ref", "HEAD", `refs/heads/${branch}`], "set branch");
-  } else {
+  if (head.exitCode !== 0) await checkedGit(repoPath, ["symbolic-ref", "HEAD", `refs/heads/${branch}`], "set branch");
+  else {
     const current = (await runGit(repoPath, ["rev-parse", "--abbrev-ref", "HEAD"])).stdout.trim();
-    if (current !== branch) {
-      throw new Error(`Current branch is "${current}", but configured branch is "${branch}"`);
-    }
+    if (current !== branch) throw new Error(`Current branch is "${current}", but configured branch is "${branch}"`);
   }
   const origin = await runGit(repoPath, ["remote", "get-url", "origin"]);
   if (origin.exitCode === 0) {
-    if (origin.stdout.trim() !== remoteUrl) {
-      await checkedGit(repoPath, ["remote", "set-url", "origin", remoteUrl], "git remote set-url");
-    }
-  } else {
-    await checkedGit(repoPath, ["remote", "add", "origin", remoteUrl], "git remote add");
-  }
-  return { remoteUrl, branch, envKey: sshKeyPath };
+    if (origin.stdout.trim() !== remoteUrl) await checkedGit(repoPath, ["remote", "set-url", "origin", remoteUrl], "git remote set-url");
+  } else await checkedGit(repoPath, ["remote", "add", "origin", remoteUrl], "git remote add");
+  return { repoPath, remoteUrl, branch, envKey: sshKeyPath };
 }
-async function hasLocalCommit(repoPath) {
-  return (await runGit(repoPath, ["rev-parse", "--verify", "HEAD"])).exitCode === 0;
+async function hasLocalCommit(repoPath, envKey) {
+  return (await runGit(repoPath, ["rev-parse", "--verify", "HEAD"], envKey)).exitCode === 0;
 }
 async function getGitSyncStatus(config) {
   const repoPath = config.repoPath.trim();
   const branch = validateGitBranch(config.branch?.trim() || "main");
-  if (repoPath.length === 0) {
-    return {
-      ok: true,
-      repoPath: "",
-      hasGit: false,
-      remoteUrl: config.remoteUrl.trim(),
-      branch,
-      currentBranch: null,
-      dirty: false,
-      ahead: 0,
-      behind: 0,
-      lastCommit: null
-    };
-  }
-  const inside = await runGit(repoPath, ["rev-parse", "--is-inside-work-tree"]);
-  const hasGit = inside.exitCode === 0 && inside.stdout.trim() === "true";
-  if (!hasGit) {
-    return {
-      ok: true,
-      repoPath,
-      hasGit: false,
-      remoteUrl: config.remoteUrl.trim(),
-      branch,
-      currentBranch: null,
-      dirty: false,
-      ahead: 0,
-      behind: 0,
-      lastCommit: null
-    };
-  }
-  const origin = await runGit(repoPath, ["remote", "get-url", "origin"]);
-  const remoteUrl = origin.exitCode === 0 ? origin.stdout.trim() : config.remoteUrl.trim();
-  const currentBranch = (await runGit(repoPath, ["rev-parse", "--abbrev-ref", "HEAD"])).stdout.trim() || null;
-  const status = await runGit(repoPath, ["status", "--porcelain"]);
-  const dirty = status.exitCode === 0 && status.stdout.trim().length > 0;
-  const lastRaw = (await runGit(repoPath, ["log", "-1", "--format=%h %s"])).stdout.trim();
-  const lastCommit = lastRaw.length > 0 ? lastRaw : null;
+  const empty = {
+    ok: true,
+    repoPath,
+    hasGit: false,
+    remoteUrl: config.remoteUrl.trim(),
+    branch,
+    currentBranch: null,
+    dirty: false,
+    ahead: 0,
+    behind: 0,
+    lastCommit: null
+  };
+  if (repoPath.length === 0) return empty;
+  const absolute = resolve6(repoPath);
+  if (!await isDirectory(absolute) || !await isTopLevelRepository(absolute)) return empty;
+  const [origin, status, last] = await Promise.all([
+    runGit(absolute, ["remote", "get-url", "origin"]),
+    runGit(absolute, ["status", "--porcelain=v2", "--branch"]),
+    runGit(absolute, ["log", "-1", "--format=%h %s"])
+  ]);
+  let currentBranch = null;
+  let dirty = false;
   let ahead = 0;
   let behind = 0;
-  if (await hasLocalCommit(repoPath)) {
-    const leftRight = await runGit(repoPath, ["rev-list", "--left-right", "--count", `HEAD...refs/remotes/origin/${branch}`]);
-    if (leftRight.exitCode === 0) {
-      const [a, b] = leftRight.stdout.trim().split(/\s+/).map(Number);
+  let hasAheadBehind = false;
+  for (const line of status.stdout.split(/\r?\n/)) {
+    if (line.length === 0) continue;
+    if (line.startsWith("# branch.head ")) {
+      const value = line.slice("# branch.head ".length).trim();
+      currentBranch = value === "(detached)" ? null : value;
+    } else if (line.startsWith("# branch.ab ")) {
+      const match = /\+(\d+)\s+-(\d+)/.exec(line);
+      if (match !== null) {
+        ahead = Number(match[1]);
+        behind = Number(match[2]);
+        hasAheadBehind = true;
+      }
+    } else if (!line.startsWith("# ")) dirty = true;
+  }
+  if (!hasAheadBehind && await hasLocalCommit(absolute)) {
+    const counts = await runGit(absolute, ["rev-list", "--left-right", "--count", `HEAD...refs/remotes/origin/${branch}`]);
+    if (counts.exitCode === 0) {
+      const [a, b] = counts.stdout.trim().split(/\s+/).map(Number);
       ahead = Number.isFinite(a) ? a ?? 0 : 0;
       behind = Number.isFinite(b) ? b ?? 0 : 0;
     }
   }
-  return { ok: true, repoPath, hasGit, remoteUrl, branch, currentBranch, dirty, ahead, behind, lastCommit };
-}
-async function commitLocalSnapshot(repoPath, envKey) {
-  await ensureByteExactAttributes(repoPath);
-  await checkedGit(repoPath, ["add", "-A"], "git add", envKey);
-  await checkedGit(repoPath, ["add", "--renormalize", "-u"], "git add --renormalize", envKey);
-  const staged = await runGit(repoPath, ["diff", "--cached", "--quiet"], envKey);
-  if (staged.exitCode === 0) return false;
-  await checkedGit(
+  return {
+    ok: true,
     repoPath,
-    ["-c", "user.name=dsh-config-sync", "-c", "user.email=dsh-config-sync@localhost", "commit", "-m", `Update config snapshot ${(/* @__PURE__ */ new Date()).toISOString()}`],
-    "git commit",
-    envKey
-  );
-  return true;
+    hasGit: true,
+    remoteUrl: origin.exitCode === 0 ? origin.stdout.trim() : config.remoteUrl.trim(),
+    branch,
+    currentBranch,
+    dirty,
+    ahead,
+    behind,
+    lastCommit: last.stdout.trim() || null
+  };
 }
-async function ensureByteExactAttributes(repoPath) {
-  const attributesPath = join7(repoPath, ".gitattributes");
+async function appendByteExactRule(filePath) {
   let current;
   try {
-    current = await readFile8(attributesPath, "utf8");
+    current = await readFile6(filePath, "utf8");
   } catch {
     current = void 0;
   }
   if (current !== void 0 && /(^|\n)\s*\*\s+-text\s*(\n|$)/.test(current)) return;
-  const next = current === void 0 ? "* -text\n" : `${current.replace(/\s*$/, "")}
+  await mkdir5(dirname6(filePath), { recursive: true });
+  await writeFile2(filePath, current === void 0 ? "* -text\n" : `${current.replace(/\s*$/, "")}
 * -text
-`;
-  await writeFile2(attributesPath, next, "utf8");
+`, "utf8");
+}
+async function ensureByteExactAttributes(repoPath, envKey) {
+  await appendByteExactRule(join8(repoPath, ".gitattributes"));
+  const info = await runGit(repoPath, ["rev-parse", "--git-path", "info/attributes"], envKey);
+  if (info.exitCode === 0 && info.stdout.trim().length > 0) await appendByteExactRule(resolve6(repoPath, info.stdout.trim()));
+}
+async function commitLocalSnapshot(repoPath, envKey) {
+  await ensureByteExactAttributes(repoPath, envKey);
+  await checkedGit(repoPath, ["add", "-A"], "git add", envKey);
+  await checkedGit(repoPath, ["add", "--renormalize", "-u"], "git add --renormalize", envKey);
+  if ((await runGit(repoPath, ["diff", "--cached", "--quiet"], envKey)).exitCode === 0) return false;
+  await checkedGit(repoPath, [
+    "-c",
+    "user.name=dsh-config-sync",
+    "-c",
+    "user.email=dsh-config-sync@localhost",
+    "commit",
+    "-m",
+    `Update config snapshot ${(/* @__PURE__ */ new Date()).toISOString()}`
+  ], "git commit", envKey);
+  return true;
 }
 function isPushRejected(result) {
   return /(non-fast-forward|fetch first|\[rejected\]|Updates were rejected|stale info)/i.test(`${result.stdout}
 ${result.stderr}`);
 }
 async function pushBranch(repoPath, branch, envKey, force) {
-  const args = ["push", ...force ? ["--force"] : [], "-u", "origin", branch];
-  const result = await runGit(repoPath, args, envKey);
-  if (result.exitCode !== 0) {
-    if (isPushRejected(result)) throw new GitConflictError();
-    throw gitFailure("git push", result);
-  }
+  const result = await runGit(repoPath, ["push", ...force ? ["--force"] : [], "-u", "origin", branch], envKey);
+  if (result.exitCode !== 0) throw isPushRejected(result) ? new GitConflictError() : gitFailure("git push", result);
   return `${result.stdout}${result.stderr}`.trim();
 }
-async function pushSnapshotToGit(config) {
-  const repoPath = resolve6(config.repoPath);
-  const { remoteUrl, branch, envKey } = await ensureRepository(config);
-  const changed = await commitLocalSnapshot(repoPath, envKey);
-  const output = await pushBranch(repoPath, branch, envKey, false);
-  return { ok: true, action: "push", remoteUrl, branch, changed, output };
+async function prepareCommit(config) {
+  const repo = await ensureRepository(config);
+  return { repo, changed: await commitLocalSnapshot(repo.repoPath, repo.envKey) };
 }
-async function preparePullThenPushSnapshot(config) {
-  const repoPath = resolve6(config.repoPath);
-  const { remoteUrl, branch, envKey } = await ensureRepository(config);
-  let changed = await commitLocalSnapshot(repoPath, envKey);
-  const fetchResult = await runGit(repoPath, ["fetch", "origin", branch], envKey);
-  if (fetchResult.exitCode !== 0) {
-    const detail = `${fetchResult.stdout}
-${fetchResult.stderr}`;
-    if (!/couldn't find remote ref|unknown revision/i.test(detail)) {
-      throw gitFailure("git fetch", fetchResult);
-    }
+async function fetchAndMerge(repo, commitChanged) {
+  const { repoPath, branch, envKey, remoteUrl } = repo;
+  let changed = commitChanged;
+  const fetched = await runGit(repoPath, ["fetch", "origin", branch], envKey);
+  if (fetched.exitCode !== 0 && !/couldn't find remote ref|unknown revision/i.test(`${fetched.stdout}
+${fetched.stderr}`)) {
+    throw gitFailure("git fetch", fetched);
   }
   const remoteRef = `refs/remotes/origin/${branch}`;
-  const remoteExists = await runGit(repoPath, ["rev-parse", "--verify", remoteRef], envKey);
   let mergeOutput = "";
-  if (fetchResult.exitCode === 0 && remoteExists.exitCode === 0) {
+  if (fetched.exitCode === 0 && (await runGit(repoPath, ["rev-parse", "--verify", remoteRef], envKey)).exitCode === 0) {
     const remoteOnly = await runGit(repoPath, ["rev-list", "--count", `HEAD..${remoteRef}`], envKey);
     if (remoteOnly.exitCode === 0 && Number.parseInt(remoteOnly.stdout.trim(), 10) > 0) {
-      mergeOutput = await checkedGit(
-        repoPath,
-        [
-          "-c",
-          "user.name=dsh-config-sync",
-          "-c",
-          "user.email=dsh-config-sync@localhost",
-          "merge",
-          "-s",
-          "ours",
-          "--allow-unrelated-histories",
-          "--no-edit",
-          "-m",
-          "Merge remote snapshot history into local snapshot",
-          remoteRef
-        ],
-        "git merge",
-        envKey
-      );
+      mergeOutput = await checkedGit(repoPath, [
+        "-c",
+        "user.name=dsh-config-sync",
+        "-c",
+        "user.email=dsh-config-sync@localhost",
+        "merge",
+        "-s",
+        "ours",
+        "--allow-unrelated-histories",
+        "--no-edit",
+        "-m",
+        "Merge remote snapshot history into local snapshot",
+        remoteRef
+      ], "git merge", envKey);
       changed = true;
     }
   }
   return { ok: true, action: "pull-push", remoteUrl, branch, changed, output: mergeOutput.trim() };
 }
+async function pushSnapshotToGit(config) {
+  const { repo, changed } = await prepareCommit(config);
+  const output = await pushBranch(repo.repoPath, repo.branch, repo.envKey, false);
+  return { ok: true, action: "push", remoteUrl: repo.remoteUrl, branch: repo.branch, changed, output };
+}
+async function preparePullThenPushSnapshot(config) {
+  const { repo, changed } = await prepareCommit(config);
+  return fetchAndMerge(repo, changed);
+}
 async function pullThenPushSnapshot(config) {
-  const prepared = await preparePullThenPushSnapshot(config);
-  const pushed = await pushSnapshotToGit(config);
-  return {
-    ...prepared,
-    changed: prepared.changed || pushed.changed,
-    output: `${prepared.output}
-${pushed.output}`.trim()
-  };
+  const { repo, changed } = await prepareCommit(config);
+  const prepared = await fetchAndMerge(repo, changed);
+  const output = await pushBranch(repo.repoPath, repo.branch, repo.envKey, false);
+  return { ...prepared, changed: prepared.changed || changed, output: `${prepared.output}
+${output}`.trim() };
 }
 async function forcePushSnapshot(config) {
-  const repoPath = resolve6(config.repoPath);
-  const { remoteUrl, branch, envKey } = await ensureRepository(config);
-  const changed = await commitLocalSnapshot(repoPath, envKey);
-  const output = await pushBranch(repoPath, branch, envKey, true);
-  return { ok: true, action: "force-push", remoteUrl, branch, changed, output };
+  const { repo, changed } = await prepareCommit(config);
+  const output = await pushBranch(repo.repoPath, repo.branch, repo.envKey, true);
+  return { ok: true, action: "force-push", remoteUrl: repo.remoteUrl, branch: repo.branch, changed, output };
 }
 async function pullSnapshotFromGit(config) {
-  const repoPath = resolve6(config.repoPath);
-  const { remoteUrl, branch, envKey } = await ensureRepository(config);
-  const status = await runGit(repoPath, ["status", "--porcelain"], envKey);
+  const repo = await ensureRepository(config);
+  const status = await runGit(repo.repoPath, ["status", "--porcelain"], repo.envKey);
   if (status.exitCode === 0 && status.stdout.trim().length > 0) {
     throw new Error("Local snapshot repository has uncommitted changes; push or clean it before pulling");
   }
-  const fetchOutput = await checkedGit(repoPath, ["fetch", "origin", branch], "git fetch", envKey);
-  const remoteRef = `refs/remotes/origin/${branch}`;
-  const verify = await runGit(repoPath, ["rev-parse", "--verify", remoteRef], envKey);
-  if (verify.exitCode !== 0) throw new Error(`Remote branch does not exist: ${branch}`);
-  let mergeOutput = "";
-  if (await hasLocalCommit(repoPath)) {
-    mergeOutput = await checkedGit(repoPath, ["merge", "--ff-only", remoteRef], "git merge --ff-only", envKey);
-  } else {
-    mergeOutput = await checkedGit(repoPath, ["checkout", "-B", branch, remoteRef], "git checkout", envKey);
+  const fetchOutput = await checkedGit(repo.repoPath, ["fetch", "origin", repo.branch], "git fetch", repo.envKey);
+  const remoteRef = `refs/remotes/origin/${repo.branch}`;
+  if ((await runGit(repo.repoPath, ["rev-parse", "--verify", remoteRef], repo.envKey)).exitCode !== 0) {
+    throw new Error(`Remote branch does not exist: ${repo.branch}`);
   }
-  await checkedGit(repoPath, ["checkout-index", "-a", "-f"], "git checkout-index", envKey);
+  const mergeOutput = await hasLocalCommit(repo.repoPath, repo.envKey) ? await checkedGit(repo.repoPath, ["merge", "--ff-only", remoteRef], "git merge --ff-only", repo.envKey) : await checkedGit(repo.repoPath, ["checkout", "-B", repo.branch, remoteRef], "git checkout", repo.envKey);
+  await checkedGit(repo.repoPath, ["checkout-index", "-a", "-f"], "git checkout-index", repo.envKey);
   return {
     ok: true,
     action: "pull",
-    remoteUrl,
-    branch,
+    remoteUrl: repo.remoteUrl,
+    branch: repo.branch,
     changed: mergeOutput.trim().length > 0,
     output: `${fetchOutput}
 ${mergeOutput}`.trim()
@@ -9962,7 +9796,7 @@ ${mergeOutput}`.trim()
 // packages/core/src/install.ts
 import { execFile as execFile2 } from "node:child_process";
 import { access } from "node:fs/promises";
-import { dirname as dirname5, join as join8 } from "node:path";
+import { dirname as dirname7, join as join9 } from "node:path";
 import { promisify as promisify2 } from "node:util";
 var execFileAsync2 = promisify2(execFile2);
 async function exists(path) {
@@ -9978,17 +9812,11 @@ function candidateRunners() {
   const nodeName = process.platform === "win32" ? "node.exe" : "node";
   const resourcesPath = process.resourcesPath;
   if (typeof resourcesPath === "string" && resourcesPath.length > 0) {
-    const deps = join8(resourcesPath, "runtime", "primary-runtime", "dependencies");
-    candidates.push({
-      node: join8(deps, "node", "bin", nodeName),
-      pnpmCjs: join8(deps, "pnpm", "bin", "pnpm.cjs")
-    });
+    const deps = join9(resourcesPath, "runtime", "primary-runtime", "dependencies");
+    candidates.push({ node: join9(deps, "node", "bin", nodeName), pnpmCjs: join9(deps, "pnpm", "bin", "pnpm.cjs") });
   }
-  const execDir = dirname5(process.execPath);
-  candidates.push({
-    node: process.execPath,
-    pnpmCjs: join8(execDir, "..", "..", "pnpm", "bin", "pnpm.cjs")
-  });
+  const execDir = dirname7(process.execPath);
+  candidates.push({ node: process.execPath, pnpmCjs: join9(execDir, "..", "..", "pnpm", "bin", "pnpm.cjs") });
   return candidates;
 }
 async function resolvePnpmRunner(overrides = {}) {
@@ -10003,8 +9831,7 @@ async function resolvePnpmRunner(overrides = {}) {
   return void 0;
 }
 function failureText(error) {
-  if (error instanceof Error) return error.message;
-  return String(error);
+  return error instanceof Error ? error.message : String(error);
 }
 async function installProfileDependencies(options) {
   const runner = await resolvePnpmRunner(options);
@@ -10023,88 +9850,86 @@ async function installProfileDependencies(options) {
       maxBuffer: 8 * 1024 * 1024,
       env: { ...process.env, npm_config_yes: "true" }
     });
-    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
-    return { ok: true, command, output: output.slice(-4e3) };
+    return { ok: true, command, output: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim().slice(-4e3) };
   } catch (error) {
-    const output = typeof error === "object" && error !== null ? `${error.stdout ?? ""}${error.stderr ?? ""}`.trim() : "";
+    const failure = error;
     return {
       ok: false,
       command,
       error: failureText(error),
-      output: output.slice(-4e3)
+      output: `${failure.stdout ?? ""}${failure.stderr ?? ""}`.trim().slice(-4e3)
     };
   }
 }
 
 // src/index.ts
-function nonEmpty(value) {
+function nonEmpty2(value) {
   if (typeof value !== "string") return void 0;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : void 0;
 }
 function normalizeProfileName(value) {
-  if (value.length === 0) return void 0;
-  if (value === "." || value === "..") return void 0;
-  if (value.includes("/") || value.includes("\\")) return void 0;
-  if (/[<>:"|?*\u0000-\u001f]/.test(value)) return void 0;
-  if (value.endsWith(".") || value.endsWith(" ")) return void 0;
-  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(value)) return void 0;
-  return value;
+  if (value.length === 0 || value === "." || value === ".." || value.includes("/") || value.includes("\\")) return void 0;
+  if (/[<>:"|?*\u0000-\u001f]/.test(value) || value.endsWith(".") || value.endsWith(" ")) return void 0;
+  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(value) ? void 0 : value;
 }
-function failureMessage3(error) {
-  return error instanceof Error ? error.message : String(error);
-}
+var failureMessage3 = (error) => error instanceof Error ? error.message : String(error);
 function friendlyGitError(error, action) {
   const message = failureMessage3(error);
   if (error instanceof GitConflictError || /(non-fast-forward|fetch first|\[rejected\]|Updates were rejected|stale info)/i.test(message)) {
     return "\u8FDC\u7AEF\u4ED3\u5E93\u6709\u65B0\u7684\u63D0\u4EA4\uFF0C\u548C\u672C\u5730\u5FEB\u7167\u5386\u53F2\u51B2\u7A81\u3002\u8BF7\u4F7F\u7528\u300C\u5148\u62C9\u53D6\u518D\u63A8\u9001\u300D\u6216\u300C\u5F3A\u5236\u63A8\u9001\u300D\u3002";
   }
-  if (/SSH key file not found/i.test(message)) return "\u627E\u4E0D\u5230 SSH \u79C1\u94A5\u6587\u4EF6\uFF0C\u8BF7\u68C0\u67E5\u8DEF\u5F84\u3002";
-  if (/Host key verification failed/i.test(message)) return "SSH \u4E3B\u673A\u5BC6\u94A5\u6821\u9A8C\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5 ssh \u914D\u7F6E\u6216 known_hosts\u3002";
-  if (/(Permission denied|Authentication failed|publickey)/i.test(message)) return "GitHub \u8BA4\u8BC1\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5 SSH \u5BC6\u94A5\u6216 HTTPS \u51ED\u636E\u3002";
-  if (/Could not read from remote repository/i.test(message)) return "\u8FDE\u63A5 GitHub \u4ED3\u5E93\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u5730\u5740\u3001\u7F51\u7EDC\u548C\u8BBF\u95EE\u6743\u9650\u3002";
-  if (/Local snapshot repository has uncommitted changes/i.test(message)) return "\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u6709\u672A\u63D0\u4EA4\u7684\u6539\u52A8\uFF0C\u8BF7\u5148\u63A8\u9001\u6216\u6E05\u7406\u3002";
-  if (/Remote branch does not exist/i.test(message)) return "\u8FDC\u7AEF\u5206\u652F\u4E0D\u5B58\u5728\uFF0C\u8BF7\u68C0\u67E5\u5206\u652F\u548C GitHub \u4ED3\u5E93\u3002";
-  if (/Current branch is .* but configured branch/i.test(message)) return "\u672C\u5730\u5F53\u524D\u5206\u652F\u548C\u8BBE\u7F6E\u91CC\u7684\u5206\u652F\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u68C0\u67E5\u5206\u652F\u8BBE\u7F6E\u3002";
-  if (/repoPath is not configured/i.test(message)) return "\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u586B\u5199\u5FEB\u7167\u4ED3\u5E93\u76EE\u5F55\u3002";
-  if (/(timed out|ETIMEDOUT|killed|SIGTERM)/i.test(message)) return "Git \u64CD\u4F5C\u8D85\u65F6\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002";
-  if (action === "pull") return "\u4ECE GitHub \u62C9\u53D6\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u3001\u4ED3\u5E93\u5730\u5740\u548C\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u3002";
-  if (action === "pull-push") return "\u5148\u62C9\u53D6\u518D\u63A8\u9001\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u3001\u4ED3\u5E93\u5730\u5740\u548C\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u3002";
-  if (action === "force-push") return "\u5F3A\u5236\u63A8\u9001\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u3001\u4ED3\u5E93\u5730\u5740\u548C\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u3002";
-  return "\u63A8\u9001\u5230 GitHub \u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u3001\u4ED3\u5E93\u5730\u5740\u548C\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u3002";
+  const known = [
+    [/SSH key file not found/i, "\u627E\u4E0D\u5230 SSH \u79C1\u94A5\u6587\u4EF6\uFF0C\u8BF7\u68C0\u67E5\u8DEF\u5F84\u3002"],
+    [/Host key verification failed/i, "SSH \u4E3B\u673A\u5BC6\u94A5\u6821\u9A8C\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5 ssh \u914D\u7F6E\u6216 known_hosts\u3002"],
+    [/(Permission denied|Authentication failed|publickey)/i, "GitHub \u8BA4\u8BC1\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5 SSH \u5BC6\u94A5\u6216 HTTPS \u51ED\u636E\u3002"],
+    [/Could not read from remote repository/i, "\u8FDE\u63A5 GitHub \u4ED3\u5E93\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u5730\u5740\u3001\u7F51\u7EDC\u548C\u8BBF\u95EE\u6743\u9650\u3002"],
+    [/Local snapshot repository has uncommitted changes/i, "\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u6709\u672A\u63D0\u4EA4\u7684\u6539\u52A8\uFF0C\u8BF7\u5148\u63A8\u9001\u6216\u6E05\u7406\u3002"],
+    [/Remote branch does not exist/i, "\u8FDC\u7AEF\u5206\u652F\u4E0D\u5B58\u5728\uFF0C\u8BF7\u68C0\u67E5\u5206\u652F\u548C GitHub \u4ED3\u5E93\u3002"],
+    [/Current branch is .* but configured branch/i, "\u672C\u5730\u5F53\u524D\u5206\u652F\u548C\u8BBE\u7F6E\u91CC\u7684\u5206\u652F\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u68C0\u67E5\u5206\u652F\u8BBE\u7F6E\u3002"],
+    [/inside another Git repository/i, "\u5FEB\u7167\u4ED3\u5E93\u76EE\u5F55\u4F4D\u4E8E\u53E6\u4E00\u4E2A Git \u4ED3\u5E93\u5185\u90E8\uFF0C\u8BF7\u6539\u9009\u72EC\u7ACB\u76EE\u5F55\u3002"],
+    [/embedded credentials/i, "Git \u5730\u5740\u4E2D\u4E0D\u8981\u5185\u5D4C\u8D26\u53F7\u6216\u5BC6\u7801\uFF0C\u8BF7\u6539\u7528\u51ED\u636E\u7BA1\u7406\u5668\u6216 SSH\u3002"],
+    [/repoPath is not configured/i, "\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u586B\u5199\u5FEB\u7167\u4ED3\u5E93\u76EE\u5F55\u3002"],
+    [/(timed out|ETIMEDOUT|killed|SIGTERM)/i, "Git \u64CD\u4F5C\u8D85\u65F6\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002"]
+  ];
+  for (const [pattern, text] of known) if (pattern.test(message)) return text;
+  const fallback = {
+    pull: "\u4ECE GitHub \u62C9\u53D6\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u3001\u4ED3\u5E93\u5730\u5740\u548C\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u3002",
+    "pull-push": "\u5148\u62C9\u53D6\u518D\u63A8\u9001\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u3001\u4ED3\u5E93\u5730\u5740\u548C\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u3002",
+    "force-push": "\u5F3A\u5236\u63A8\u9001\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u3001\u4ED3\u5E93\u5730\u5740\u548C\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u3002",
+    push: "\u63A8\u9001\u5230 GitHub \u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u3001\u4ED3\u5E93\u5730\u5740\u548C\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u3002"
+  };
+  return fallback[action];
 }
 function resolveConfig(raw) {
   const home = homedir();
-  const expandHomePath = (value) => {
-    const expanded = nonEmpty(value);
+  const expand = (value) => {
+    const expanded = nonEmpty2(value);
     if (expanded === void 0) return void 0;
     if (expanded === "~") return home;
-    if (expanded.startsWith("~/") || expanded.startsWith("~\\")) return join9(home, expanded.slice(2));
-    return expanded;
+    return expanded.startsWith("~/") || expanded.startsWith("~\\") ? join10(home, expanded.slice(2)) : expanded;
   };
-  const dshHome = expandHomePath(raw.dshHome) ?? expandHomePath(process.env.DSH_HOME) ?? join9(home, ".dsh");
-  const requestedProfileName = nonEmpty(raw.profileName) ?? nonEmpty(process.env.DSH_PROFILE) ?? "desktop";
-  const profileName = normalizeProfileName(requestedProfileName);
-  if (profileName === void 0) throw new Error(`Invalid profile name: ${requestedProfileName}`);
-  const profileRoot = join9(dshHome, "profiles", profileName);
-  const agentsHome = expandHomePath(process.env.DSH_AGENTS_HOME) ?? join9(home, ".agents");
-  const stateDir = expandHomePath(raw.stateDir) ?? join9(dshHome, "state", "dsh-config-sync");
+  const dshHome = expand(raw.dshHome) ?? expand(process.env.DSH_HOME) ?? join10(home, ".dsh");
+  const requested = nonEmpty2(raw.profileName) ?? nonEmpty2(process.env.DSH_PROFILE) ?? "desktop";
+  const profileName = normalizeProfileName(requested);
+  if (profileName === void 0) throw new Error(`Invalid profile name: ${requested}`);
+  const profileRoot = join10(dshHome, "profiles", profileName);
   return {
-    repoPath: expandHomePath(raw.repoPath) ?? "",
+    repoPath: expand(raw.repoPath) ?? "",
     profileName,
     dshHome,
     profileRoot,
-    stateDir,
+    stateDir: expand(raw.stateDir) ?? join10(dshHome, "state", "dsh-config-sync"),
     autoOverwrite: raw.autoOverwrite === true,
-    remoteUrl: nonEmpty(raw.remoteUrl) ?? "",
-    branch: nonEmpty(raw.branch) ?? "main",
-    sshKeyPath: sanitizeSshKeyPath(nonEmpty(raw.sshKeyPath) ?? ""),
+    remoteUrl: nonEmpty2(raw.remoteUrl) ?? "",
+    branch: nonEmpty2(raw.branch) ?? "main",
+    sshKeyPath: sanitizeSshKeyPath(nonEmpty2(raw.sshKeyPath) ?? ""),
     roots: [
       { id: "dshHome", path: dshHome, confirmed: true },
       { id: "profileRoot", path: profileRoot, confirmed: true },
-      { id: "agentsHome", path: agentsHome, confirmed: true }
+      { id: "agentsHome", path: expand(process.env.DSH_AGENTS_HOME) ?? join10(home, ".agents"), confirmed: true }
     ],
-    machineId: nonEmpty(process.env.DSH_MACHINE_ID) ?? hostname()
+    machineId: nonEmpty2(process.env.DSH_MACHINE_ID) ?? hostname()
   };
 }
 var NORMAL_SKIP_WARNING_CODES = /* @__PURE__ */ new Set([
@@ -10116,17 +9941,14 @@ var NORMAL_SKIP_WARNING_CODES = /* @__PURE__ */ new Set([
   "POSSIBLE_SECRET",
   "GROUP_DISABLED"
 ]);
-function reportableWarnings(warnings) {
-  return (warnings ?? []).filter((warning) => !NORMAL_SKIP_WARNING_CODES.has(warning.code));
-}
+var reportableWarnings = (warnings) => (warnings ?? []).filter((warning) => !NORMAL_SKIP_WARNING_CODES.has(warning.code));
 function summarizeManifest(manifest) {
-  const files = Object.values(manifest.groups).reduce((total, group) => total + group.files.length, 0);
   return {
     snapshotId: manifest.snapshotId,
     mode: manifest.mode,
     createdAt: manifest.createdAt,
     sourceMachineId: manifest.sourceMachineId,
-    files,
+    files: Object.values(manifest.groups).reduce((total, group) => total + group.files.length, 0),
     groups: Object.keys(manifest.groups),
     warnings: reportableWarnings(manifest.warnings)
   };
@@ -10145,18 +9967,50 @@ var ConfigSyncService = class {
     }
     return config.repoPath;
   }
+  async locked(config, label, task) {
+    let lock;
+    try {
+      lock = await acquireLock(config.stateDir, { planId: label });
+    } catch (error) {
+      if (error instanceof LockError) throw new HttpError(409, error.message, "LOCKED");
+      throw error;
+    }
+    try {
+      return await task();
+    } finally {
+      await lock.release().catch(() => void 0);
+    }
+  }
+  gitConfig(config) {
+    return { repoPath: config.repoPath, remoteUrl: config.remoteUrl, branch: config.branch, sshKeyPath: config.sshKeyPath };
+  }
+  gitOperation(config, label, action, task) {
+    return this.locked(config, label, async () => {
+      try {
+        return await task();
+      } catch (error) {
+        const code = action === "push" && error instanceof GitConflictError ? "GIT_CONFLICT" : void 0;
+        throw new HttpError(409, friendlyGitError(error, action), code);
+      }
+    });
+  }
   async status() {
     const config = this.resolve();
-    const localState = await readLocalState(config.stateDir);
-    let snapshot = null;
-    let repoProblem;
-    if (config.repoPath.length > 0) {
+    const repoPromise = (async () => {
+      if (config.repoPath.length === 0) return {};
       try {
-        snapshot = summarizeManifest(await readRepoManifest(config.repoPath));
+        return { snapshot: summarizeManifest(await readRepoManifest(config.repoPath)) };
       } catch (error) {
-        if (!isErrno(error, "ENOENT")) repoProblem = failureMessage3(error);
+        return isErrno(error, "ENOENT") ? {} : { repoProblem: failureMessage3(error) };
       }
-    }
+    })();
+    const [localState, lockHeld, journals, scope, repo] = await Promise.all([
+      readLocalState(config.stateDir),
+      pathExists(lockDirPath(config.stateDir)),
+      listJournalSummaries(config.stateDir, 10),
+      this.scopeDetails(config),
+      repoPromise
+    ]);
     return {
       ok: true,
       engineVersion: ENGINE_VERSION,
@@ -10165,45 +10019,35 @@ var ConfigSyncService = class {
       dshHome: config.dshHome,
       stateDir: config.stateDir,
       roots: config.roots,
-      localState: {
-        appliedSnapshotId: localState.appliedSnapshotId,
-        files: Object.keys(localState.files).length
-      },
-      snapshot,
-      lockHeld: await pathExists(lockDirPath(config.stateDir)),
-      journals: await listJournalSummaries(config.stateDir, 10),
-      scope: await this.scopeDetails(config),
-      ...repoProblem === void 0 ? {} : { repoProblem }
+      localState: { appliedSnapshotId: localState.appliedSnapshotId, files: Object.keys(localState.files).length },
+      snapshot: repo.snapshot ?? null,
+      lockHeld,
+      journals,
+      scope,
+      ...repo.repoProblem === void 0 ? {} : { repoProblem: repo.repoProblem }
     };
   }
   async scopeDetails(config) {
-    let plugins = [];
-    let localPlugins = [];
-    try {
-      const packageJson = JSON.parse(await readFile9(join9(config.profileRoot, "package.json"), "utf8"));
-      const dependencies = packageJson.dependencies;
-      if (dependencies !== null && typeof dependencies === "object" && !Array.isArray(dependencies)) {
-        plugins = Object.keys(dependencies).sort();
-        localPlugins = Object.entries(dependencies).filter(([, value]) => typeof value === "string" && value.startsWith("link:")).map(([name]) => name).sort();
-      }
-    } catch {
+    const [packageJson, homeEntries, storageEntries] = await Promise.all([
+      readFile7(join10(config.profileRoot, "package.json"), "utf8").then((text) => JSON.parse(text)).catch(() => void 0),
+      readdir4(config.dshHome, { withFileTypes: true }).catch(() => []),
+      readdir4(join10(config.dshHome, "storages"), { withFileTypes: true }).catch(() => [])
+    ]);
+    const dependencies = packageJson?.dependencies;
+    const validDeps = dependencies !== null && typeof dependencies === "object" && !Array.isArray(dependencies) ? dependencies : {};
+    const plugins = Object.keys(validDeps).sort();
+    const localPlugins = Object.entries(validDeps).filter(([, value]) => typeof value === "string" && value.startsWith("link:")).map(([name]) => name).sort();
+    const pluginData = [];
+    for (const entry of homeEntries) {
+      if (entry.isSymbolicLink() || entry.name.startsWith(".")) continue;
+      const include = entry.isDirectory() ? !DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(entry.name) : entry.isFile() && isPluginDataConfigFile(entry.name);
+      if (include) pluginData.push(entry.name);
     }
-    let pluginData = [];
-    try {
-      const entries = await readdir3(config.dshHome, { withFileTypes: true });
-      pluginData = entries.filter((entry) => !entry.isSymbolicLink() && !entry.name.startsWith(".") && (entry.isDirectory() ? !DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(entry.name) : entry.isFile() && isPluginDataConfigFile(entry.name))).map((entry) => entry.name).sort();
-    } catch {
+    for (const entry of storageEntries) {
+      if (entry.isSymbolicLink() || entry.name.startsWith(".")) continue;
+      if (entry.isDirectory() || entry.isFile() && isPluginDataConfigFile(entry.name)) pluginData.push(`storages/${entry.name}`);
     }
-    try {
-      const entries = await readdir3(join9(config.dshHome, "storages"), { withFileTypes: true });
-      for (const entry of entries) {
-        if (!entry.isSymbolicLink() && !entry.name.startsWith(".") && (entry.isDirectory() || entry.isFile() && isPluginDataConfigFile(entry.name))) {
-          pluginData.push(`storages/${entry.name}`);
-        }
-      }
-      pluginData.sort();
-    } catch {
-    }
+    pluginData.sort();
     const aliases = {
       "dsh-knowledge": ["knowledge"],
       "dsh-im": ["integrations"],
@@ -10213,18 +10057,13 @@ var ConfigSyncService = class {
     };
     const relatedDataByPlugin = {};
     for (const plugin of plugins) {
-      const shortName = plugin.includes("/") ? plugin.slice(plugin.lastIndexOf("/") + 1) : plugin;
+      const shortName = plugin.slice(plugin.lastIndexOf("/") + 1);
       const normalized = shortName.replace(/^dsh-/, "");
-      const related = /* @__PURE__ */ new Set();
-      for (const alias of aliases[shortName] ?? []) {
-        if (pluginData.includes(alias)) related.add(alias);
-      }
+      const related = new Set((aliases[shortName] ?? []).filter((alias) => pluginData.includes(alias)));
       for (const dataDir of pluginData) {
-        const lastSegment = dataDir.includes("/") ? dataDir.slice(dataDir.lastIndexOf("/") + 1) : dataDir;
+        const lastSegment = dataDir.slice(dataDir.lastIndexOf("/") + 1);
         const normalizedDir = lastSegment.replace(/^dsh-/, "");
-        if (normalizedDir === normalized || dataDir === shortName || dataDir === normalized || normalizedDir === shortName) {
-          related.add(dataDir);
-        }
+        if (normalizedDir === normalized || dataDir === shortName || dataDir === normalized || normalizedDir === shortName) related.add(dataDir);
       }
       relatedDataByPlugin[plugin] = [...related].sort();
     }
@@ -10233,7 +10072,7 @@ var ConfigSyncService = class {
   async capture(snapshotId, selection = {}) {
     const config = this.resolve();
     const repoPath = this.requireRepo(config);
-    const id = nonEmpty(snapshotId) ?? `snap-${(/* @__PURE__ */ new Date()).toISOString().replace(/[-:.TZ]/g, "")}`;
+    const id = nonEmpty2(snapshotId) ?? `snap-${(/* @__PURE__ */ new Date()).toISOString().replace(/[-:.TZ]/g, "")}`;
     const allowed = new Set(DEFAULT_SYNC_POLICY.enabledGroups);
     const selectedGroups = selection.groups === void 0 ? DEFAULT_SYNC_POLICY.enabledGroups : [...new Set(selection.groups)];
     if (selectedGroups.length === 0) throw new HttpError(400, "select at least one sync group");
@@ -10246,22 +10085,18 @@ var ConfigSyncService = class {
       ...selection.localPlugins === void 0 ? {} : { includeLocalPlugins: selection.localPlugins },
       ...selection.pluginData === void 0 ? {} : { includePluginData: selection.pluginData }
     };
-    const result = await scanConfig({
-      roots: config.roots,
-      policy,
-      engineVersion: ENGINE_VERSION,
-      sourceMachineId: config.machineId,
-      snapshotId: id
+    return this.locked(config, "capture", async () => {
+      const result = await scanConfig({ roots: config.roots, policy, engineVersion: ENGINE_VERSION, sourceMachineId: config.machineId, snapshotId: id });
+      await writeSnapshot(repoPath, result.manifest, result.blobs);
+      return {
+        ok: true,
+        repoPath,
+        snapshotId: id,
+        files: Object.values(result.manifest.groups).reduce((total, group) => total + group.files.length, 0),
+        blobs: result.blobs.size,
+        warnings: reportableWarnings(result.warnings)
+      };
     });
-    await writeSnapshot(repoPath, result.manifest, result.blobs);
-    return {
-      ok: true,
-      repoPath,
-      snapshotId: id,
-      files: Object.values(result.manifest.groups).reduce((total, group) => total + group.files.length, 0),
-      blobs: result.blobs.size,
-      warnings: reportableWarnings(result.warnings)
-    };
   }
   async plan() {
     const config = this.resolve();
@@ -10270,21 +10105,19 @@ var ConfigSyncService = class {
     try {
       snapshot = await readSnapshot(repoPath);
     } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        throw new HttpError(409, "snapshot repository has no manifest; capture the current configuration first");
+      if (isErrno(error, "ENOENT") || /layout is outdated/.test(failureMessage3(error))) {
+        throw new HttpError(409, "snapshot repository is missing or uses an outdated layout; capture the current configuration first");
       }
       throw error;
     }
-    const state = await readLocalState(config.stateDir);
     const plan = await planApply({
       manifest: snapshot.manifest,
       roots: config.roots,
       probe: createFsProbe(),
-      state,
+      state: await readLocalState(config.stateDir),
       overwrite: config.autoOverwrite
     });
-    const planFile = await writeStoredPlan(config.stateDir, plan);
-    return { ok: preflightPlan(plan).ok, plan, planFile };
+    return { ok: preflightPlan(plan).ok, plan, planFile: await writeStoredPlan(config.stateDir, plan) };
   }
   async apply(planId, selectedIds) {
     const config = this.resolve();
@@ -10300,8 +10133,8 @@ var ConfigSyncService = class {
     try {
       snapshot = await readSnapshot(repoPath);
     } catch (error) {
-      if (isErrno(error, "ENOENT")) {
-        throw new HttpError(409, "snapshot repository has no manifest; capture the current configuration first");
+      if (isErrno(error, "ENOENT") || /layout is outdated/.test(failureMessage3(error))) {
+        throw new HttpError(409, "snapshot repository is missing or uses an outdated layout; capture the current configuration first");
       }
       throw error;
     }
@@ -10310,9 +10143,7 @@ var ConfigSyncService = class {
     if (selectedIds !== void 0) {
       if (selectedIds.length === 0) throw new HttpError(400, "select at least one plan entry");
       const selection = selectPlan(plan, snapshot.manifest, selectedIds);
-      if (selection.plan.entries.length === 0) {
-        throw new HttpError(400, "selected plan entries were not found");
-      }
+      if (selection.plan.entries.length === 0) throw new HttpError(400, "selected plan entries were not found");
       scopedPlan = selection.plan;
       scopedManifest = selection.manifest;
     }
@@ -10324,10 +10155,8 @@ var ConfigSyncService = class {
       stateDir: config.stateDir
     });
     if (!result.ok || snapshot.manifest.mode !== "config-and-plugins") return result;
-    const pluginChanged = scopedPlan.entries.some((entry) => (entry.group === "profile" || entry.group === "local-plugins") && (entry.action === "create" || entry.action === "update"));
-    if (!pluginChanged) return result;
-    const install = await this.installer(config.profileRoot);
-    return { ...result, install };
+    const pluginSelected = scopedPlan.entries.some((entry) => (entry.group === "profile" || entry.group === "local-plugins") && entry.action !== "blocked" && entry.action !== "conflict" && entry.action !== "delete");
+    return pluginSelected ? { ...result, install: await this.installer(config.profileRoot) } : result;
   }
   async verify(journalId) {
     const config = this.resolve();
@@ -10335,87 +10164,33 @@ var ConfigSyncService = class {
   }
   async rollback(journalId, force = false) {
     const config = this.resolve();
-    return rollbackJournal(config.stateDir, journalId, { force });
+    return rollbackJournal(config.stateDir, journalId, { force, roots: config.roots });
   }
   async journals() {
     return listJournalSummaries(this.resolve().stateDir, 30);
   }
   async gitStatus() {
-    const config = this.resolve();
-    return getGitSyncStatus({
-      repoPath: config.repoPath,
-      remoteUrl: config.remoteUrl,
-      branch: config.branch,
-      sshKeyPath: config.sshKeyPath
-    });
+    return getGitSyncStatus(this.gitConfig(this.resolve()));
   }
   async gitPush() {
     const config = this.resolve();
-    try {
-      return await pushSnapshotToGit({
-        repoPath: config.repoPath,
-        remoteUrl: config.remoteUrl,
-        branch: config.branch,
-        sshKeyPath: config.sshKeyPath
-      });
-    } catch (error) {
-      if (error instanceof GitConflictError) {
-        throw new HttpError(409, friendlyGitError(error, "push"), "GIT_CONFLICT");
-      }
-      throw new HttpError(409, friendlyGitError(error, "push"));
-    }
+    return this.gitOperation(config, "git-push", "push", () => pushSnapshotToGit(this.gitConfig(config)));
   }
   async gitPull() {
     const config = this.resolve();
-    try {
-      return await pullSnapshotFromGit({
-        repoPath: config.repoPath,
-        remoteUrl: config.remoteUrl,
-        branch: config.branch,
-        sshKeyPath: config.sshKeyPath
-      });
-    } catch (error) {
-      throw new HttpError(409, friendlyGitError(error, "pull"));
-    }
+    return this.gitOperation(config, "git-pull", "pull", () => pullSnapshotFromGit(this.gitConfig(config)));
   }
   async gitPullThenPush() {
     const config = this.resolve();
-    try {
-      return await pullThenPushSnapshot({
-        repoPath: config.repoPath,
-        remoteUrl: config.remoteUrl,
-        branch: config.branch,
-        sshKeyPath: config.sshKeyPath
-      });
-    } catch (error) {
-      throw new HttpError(409, friendlyGitError(error, "pull-push"));
-    }
+    return this.gitOperation(config, "git-pull-push", "pull-push", () => pullThenPushSnapshot(this.gitConfig(config)));
   }
   async gitPullMerge() {
     const config = this.resolve();
-    try {
-      return await preparePullThenPushSnapshot({
-        repoPath: config.repoPath,
-        remoteUrl: config.remoteUrl,
-        branch: config.branch,
-        sshKeyPath: config.sshKeyPath
-      });
-    } catch (error) {
-      throw new HttpError(409, friendlyGitError(error, "pull-push"));
-    }
+    return this.gitOperation(config, "git-pull-merge", "pull-push", () => preparePullThenPushSnapshot(this.gitConfig(config)));
   }
   async gitForcePush() {
     const config = this.resolve();
-    try {
-      return await forcePushSnapshot({
-        repoPath: config.repoPath,
-        remoteUrl: config.remoteUrl,
-        branch: config.branch,
-        sshKeyPath: config.sshKeyPath
-      });
-    } catch (error) {
-      throw new HttpError(409, friendlyGitError(error, "force-push"));
-    }
+    return this.gitOperation(config, "git-force-push", "force-push", () => forcePushSnapshot(this.gitConfig(config)));
   }
 };
 function originAllowed(req) {
@@ -10425,8 +10200,7 @@ function originAllowed(req) {
   if (site === "cross-site" || site === "same-site") return false;
   const origin = req.headers.origin;
   if (origin === void 0 || origin === "") return true;
-  if (origin === "null") return hostLocal;
-  if (/^app:/i.test(String(origin))) return hostLocal;
+  if (origin === "null" || /^app:/i.test(String(origin))) return hostLocal;
   try {
     return new URL(String(origin)).host.toLowerCase() === host;
   } catch {
@@ -10449,74 +10223,37 @@ var HttpError = class extends Error {
     this.name = "HttpError";
   }
 };
-function readJsonBody(req, limit = 64 * 1024) {
-  return new Promise((resolve7, reject) => {
-    const declared = req.headers["content-length"];
-    if (typeof declared === "string") {
-      const declaredBytes = Number(declared);
-      if (Number.isFinite(declaredBytes) && declaredBytes > limit) {
-        req.resume();
-        reject(new HttpError(413, "request body too large"));
-        return;
-      }
-    }
-    const chunks = [];
-    let total = 0;
-    let settled = false;
-    const cleanup = () => {
-      req.off("data", onData);
-      req.off("end", onEnd);
-      req.off("error", onError);
-      req.off("close", onClose);
-    };
-    const settle = (action) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      action();
-    };
-    const onData = (chunk) => {
+async function readJsonBody(req, limit = 64 * 1024) {
+  const declared = req.headers["content-length"];
+  if (typeof declared === "string" && Number.isFinite(Number(declared)) && Number(declared) > limit) {
+    req.resume();
+    throw new HttpError(413, "request body too large");
+  }
+  const chunks = [];
+  let total = 0;
+  try {
+    for await (const chunk of req) {
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       total += buffer.byteLength;
       if (total > limit) {
-        chunks.length = 0;
-        settle(() => {
-          req.resume();
-          reject(new HttpError(413, "request body too large"));
-        });
-        return;
+        req.resume();
+        throw new HttpError(413, "request body too large");
       }
       chunks.push(buffer);
-    };
-    const onEnd = () => settle(() => {
-      if (total === 0) {
-        resolve7({});
-        return;
-      }
-      let value;
-      try {
-        value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      } catch {
-        reject(new HttpError(400, "request body is not valid JSON"));
-        return;
-      }
-      if (typeof value !== "object" || value === null || Array.isArray(value)) {
-        reject(new HttpError(400, "request body must be a JSON object"));
-        return;
-      }
-      resolve7(value);
-    });
-    const onError = (error) => settle(() => {
-      reject(new HttpError(400, failureMessage3(error)));
-    });
-    const onClose = () => {
-      if (!settled) settle(() => reject(new HttpError(400, "request body ended early")));
-    };
-    req.on("data", onData);
-    req.on("end", onEnd);
-    req.on("error", onError);
-    req.on("close", onClose);
-  });
+    }
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400, "request body ended early");
+  }
+  if (total === 0) return {};
+  let value;
+  try {
+    value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "request body is not valid JSON");
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new HttpError(400, "request body must be a JSON object");
+  return value;
 }
 function requireString(body, key) {
   const value = body[key];
@@ -10526,9 +10263,7 @@ function requireString(body, key) {
 function optionalStringArray(body, key) {
   const value = body[key];
   if (value === void 0) return void 0;
-  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
-    throw new HttpError(400, `${key} must be an array of strings`);
-  }
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw new HttpError(400, `${key} must be an array of strings`);
   return value;
 }
 function requireIdentifier(body, key) {
@@ -10561,14 +10296,8 @@ function guardedHandler(handler) {
 async function savePluginSettings(ctx, patch) {
   const entry = ctx.fiber?.entry;
   const editor = ctx.get?.("configEditor");
-  if (entry === void 0 || editor?.edit === void 0) {
-    throw new Error("configEditor is unavailable in this profile");
-  }
+  if (entry === void 0 || editor?.edit === void 0) throw new Error("configEditor is unavailable in this profile");
   await editor.edit(entry, (current) => ({ ...current, ...patch }));
-}
-function methodNotAllowed(res, allow) {
-  res.setHeader("allow", allow);
-  sendJson(res, 405, { ok: false, error: "method not allowed" });
 }
 function createConfigSyncRoutes(ctx, service, configState) {
   const route = (path, methods) => ({
@@ -10579,24 +10308,22 @@ function createConfigSyncRoutes(ctx, service, configState) {
       const method = req.method ?? "GET";
       const handler = Object.prototype.hasOwnProperty.call(methods, method) ? methods[method] : void 0;
       if (handler === void 0) {
-        methodNotAllowed(res, Object.keys(methods).join(", "));
+        res.setHeader("allow", Object.keys(methods).join(", "));
+        sendJson(res, 405, { ok: false, error: "method not allowed" });
         return;
       }
       await handler(req, res);
     })
   });
+  const get = (path, handler) => route(path, { GET: async (_req, res) => sendJson(res, 200, await handler()) });
+  const post = (path, handler) => route(path, { POST: async (_req, res) => sendJson(res, 200, await handler()) });
   return [
-    route("/dsh-config-sync/status", {
-      GET: async (_req, res) => sendJson(res, 200, await service.status())
-    }),
+    get("/dsh-config-sync/status", () => service.status()),
     route("/dsh-config-sync/capture", {
       POST: async (req, res) => {
         const body = await readJsonBody(req);
-        if (body.snapshotId !== void 0 && typeof body.snapshotId !== "string") {
-          throw new HttpError(400, "snapshotId must be a string");
-        }
-        const snapshotId = body.snapshotId;
-        sendJson(res, 200, await service.capture(snapshotId, {
+        if (body.snapshotId !== void 0 && typeof body.snapshotId !== "string") throw new HttpError(400, "snapshotId must be a string");
+        sendJson(res, 200, await service.capture(body.snapshotId, {
           groups: optionalStringArray(body, "groups"),
           plugins: optionalStringArray(body, "plugins"),
           localPlugins: optionalStringArray(body, "localPlugins"),
@@ -10604,9 +10331,7 @@ function createConfigSyncRoutes(ctx, service, configState) {
         }));
       }
     }),
-    route("/dsh-config-sync/plan", {
-      POST: async (_req, res) => sendJson(res, 200, await service.plan())
-    }),
+    post("/dsh-config-sync/plan", () => service.plan()),
     route("/dsh-config-sync/apply", {
       POST: async (req, res) => {
         const body = await readJsonBody(req, 1024 * 1024);
@@ -10629,33 +10354,16 @@ function createConfigSyncRoutes(ctx, service, configState) {
     route("/dsh-config-sync/rollback", {
       POST: async (req, res) => {
         const body = await readJsonBody(req);
-        sendJson(res, 200, await service.rollback(
-          requireIdentifier(body, "journalId"),
-          body.force === true
-        ));
+        sendJson(res, 200, await service.rollback(requireIdentifier(body, "journalId"), body.force === true));
       }
     }),
-    route("/dsh-config-sync/journals", {
-      GET: async (_req, res) => sendJson(res, 200, { ok: true, journals: await service.journals() })
-    }),
-    route("/dsh-config-sync/git/status", {
-      GET: async (_req, res) => sendJson(res, 200, await service.gitStatus())
-    }),
-    route("/dsh-config-sync/git/push", {
-      POST: async (_req, res) => sendJson(res, 200, await service.gitPush())
-    }),
-    route("/dsh-config-sync/git/pull", {
-      POST: async (_req, res) => sendJson(res, 200, await service.gitPull())
-    }),
-    route("/dsh-config-sync/git/pull-push", {
-      POST: async (_req, res) => sendJson(res, 200, await service.gitPullThenPush())
-    }),
-    route("/dsh-config-sync/git/pull-merge", {
-      POST: async (_req, res) => sendJson(res, 200, await service.gitPullMerge())
-    }),
-    route("/dsh-config-sync/git/force-push", {
-      POST: async (_req, res) => sendJson(res, 200, await service.gitForcePush())
-    }),
+    get("/dsh-config-sync/journals", async () => ({ ok: true, journals: await service.journals() })),
+    get("/dsh-config-sync/git/status", () => service.gitStatus()),
+    post("/dsh-config-sync/git/push", () => service.gitPush()),
+    post("/dsh-config-sync/git/pull", () => service.gitPull()),
+    post("/dsh-config-sync/git/pull-push", () => service.gitPullThenPush()),
+    post("/dsh-config-sync/git/pull-merge", () => service.gitPullMerge()),
+    post("/dsh-config-sync/git/force-push", () => service.gitForcePush()),
     route("/dsh-config-sync/settings", {
       GET: async (_req, res) => {
         const config = service.resolve();
@@ -10677,37 +10385,32 @@ function createConfigSyncRoutes(ctx, service, configState) {
         const body = await readJsonBody(req);
         const patch = {};
         for (const key of ["repoPath", "profileName", "dshHome", "stateDir", "remoteUrl", "branch", "sshKeyPath"]) {
-          if (key in body) {
-            if (typeof body[key] !== "string") throw new HttpError(400, `${key} must be a string`);
-            const value = body[key];
-            if (key === "profileName" && nonEmpty(value) !== void 0) {
-              const normalized = normalizeProfileName(value);
-              if (normalized === void 0) throw new HttpError(400, "profileName is invalid");
-              patch[key] = normalized;
-            } else if (key === "remoteUrl" && nonEmpty(value) !== void 0) {
-              try {
-                patch[key] = normalizeGitRemoteUrl(value);
-              } catch (error) {
-                throw new HttpError(400, failureMessage3(error));
-              }
-            } else if (key === "branch" && nonEmpty(value) !== void 0) {
-              try {
-                patch[key] = validateGitBranch(value.trim());
-              } catch (error) {
-                throw new HttpError(400, failureMessage3(error));
-              }
-            } else if (key === "sshKeyPath") {
-              if (/[\r\n]/.test(value)) throw new HttpError(400, "sshKeyPath contains invalid characters");
-              patch.sshKeyPath = sanitizeSshKeyPath(value);
-            } else {
-              patch[key] = value;
+          if (!(key in body)) continue;
+          if (typeof body[key] !== "string") throw new HttpError(400, `${key} must be a string`);
+          const value = body[key];
+          if (key === "profileName" && nonEmpty2(value) !== void 0) {
+            const normalized = normalizeProfileName(value);
+            if (normalized === void 0) throw new HttpError(400, "profileName is invalid");
+            patch[key] = normalized;
+          } else if (key === "remoteUrl" && nonEmpty2(value) !== void 0) {
+            try {
+              patch[key] = normalizeGitRemoteUrl(value);
+            } catch (error) {
+              throw new HttpError(400, failureMessage3(error));
             }
-          }
+          } else if (key === "branch" && nonEmpty2(value) !== void 0) {
+            try {
+              patch[key] = validateGitBranch(value.trim());
+            } catch (error) {
+              throw new HttpError(400, failureMessage3(error));
+            }
+          } else if (key === "sshKeyPath") {
+            if (/[\r\n]/.test(value)) throw new HttpError(400, "sshKeyPath contains invalid characters");
+            patch.sshKeyPath = sanitizeSshKeyPath(value);
+          } else patch[key] = value;
         }
         if ("autoOverwrite" in body) {
-          if (typeof body.autoOverwrite !== "boolean") {
-            throw new HttpError(400, "autoOverwrite must be a boolean");
-          }
+          if (typeof body.autoOverwrite !== "boolean") throw new HttpError(400, "autoOverwrite must be a boolean");
           patch.autoOverwrite = body.autoOverwrite;
         }
         await savePluginSettings(ctx, patch);
@@ -10723,10 +10426,7 @@ function apply(ctx, config = {}) {
     const service = new ConfigSyncService(() => configState);
     ctx.inject(["webServer"], (scoped) => {
       try {
-        const routes = createConfigSyncRoutes(ctx, service, configState);
-        for (const route of routes) {
-          scoped.effect(() => scoped.webServer.register(route));
-        }
+        for (const route of createConfigSyncRoutes(ctx, service, configState)) scoped.effect(() => scoped.webServer.register(route));
       } catch (error) {
         ctx.logger?.warn?.(`[dsh-config-sync] failed to register routes: ${failureMessage3(error)}`);
       }

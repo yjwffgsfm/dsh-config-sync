@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { lstat, mkdir, open, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { LocalFileProbe } from './types.ts'
 
@@ -27,8 +28,7 @@ export async function pathExists(path: string): Promise<boolean> {
   }
 }
 
-/** Writes through a same-directory temp file + fsync + rename. */
-export async function atomicWriteFile(filePath: string, data: Uint8Array | string, mode = 0o600): Promise<void> {
+export async function atomicWriteFile(filePath: string, data: Uint8Array | string, mode = 0o600, durable = true): Promise<void> {
   const bytes = typeof data === 'string' ? Buffer.from(data, 'utf8') : data
   const dir = dirname(filePath)
   await mkdir(dir, { recursive: true })
@@ -37,7 +37,7 @@ export async function atomicWriteFile(filePath: string, data: Uint8Array | strin
   try {
     handle = await open(temp, 'wx', mode)
     await handle.writeFile(bytes)
-    await handle.sync()
+    if (durable) await handle.sync()
     await handle.close()
     handle = undefined
     await rename(temp, filePath)
@@ -48,27 +48,45 @@ export async function atomicWriteFile(filePath: string, data: Uint8Array | strin
   }
 }
 
-/**
- * Hashes a regular file. Missing files return undefined; symlinks and
- * directories are rejected so callers do not silently follow them.
- */
-export async function hashRegularFile(path: string): Promise<string | undefined> {
-  let info: Awaited<ReturnType<typeof lstat>>
+export interface RegularFileData { readonly bytes: Buffer; readonly hash: string }
+const NOFOLLOW = typeof (constants as { O_NOFOLLOW?: number }).O_NOFOLLOW === 'number'
+  ? (constants as { O_NOFOLLOW: number }).O_NOFOLLOW
+  : 0
+
+export async function readRegularFile(path: string): Promise<RegularFileData | undefined> {
+  if (NOFOLLOW === 0) {
+    let info: Awaited<ReturnType<typeof lstat>>
+    try {
+      info = await lstat(path)
+    } catch (error) {
+      if (isErrno(error, 'ENOENT')) return undefined
+      throw error
+    }
+    if (info.isSymbolicLink()) throw new Error(`Symlink is not allowed: ${path}`)
+    if (!info.isFile()) throw new Error(`Not a regular file: ${path}`)
+  }
+  let handle: Awaited<ReturnType<typeof open>> | undefined
   try {
-    info = await lstat(path)
+    handle = await open(path, constants.O_RDONLY | NOFOLLOW)
   } catch (error) {
     if (isErrno(error, 'ENOENT')) return undefined
+    if (NOFOLLOW !== 0 && isErrno(error, 'ELOOP')) throw new Error(`Symlink is not allowed: ${path}`)
     throw error
   }
-  if (info.isSymbolicLink()) throw new Error(`Symlink is not allowed: ${path}`)
-  if (!info.isFile()) throw new Error(`Not a regular file: ${path}`)
-  return sha256(await readFile(path))
+  try {
+    const info = await handle.stat()
+    if (!info.isFile()) throw new Error(`Not a regular file: ${path}`)
+    const bytes = await handle.readFile()
+    return { bytes, hash: sha256(bytes) }
+  } finally {
+    await handle.close()
+  }
+}
+
+export async function hashRegularFile(path: string): Promise<string | undefined> {
+  return (await readRegularFile(path))?.hash
 }
 
 export function createFsProbe(): LocalFileProbe {
-  return {
-    hashOf(input) {
-      return hashRegularFile(input.absolutePath)
-    },
-  }
+  return { hashOf: (input) => hashRegularFile(input.absolutePath) }
 }

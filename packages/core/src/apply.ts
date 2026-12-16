@@ -1,129 +1,89 @@
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, open, realpath, rename, stat } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { copyFile, lstat, mkdir, open, realpath, rename, rm, rmdir, stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
+import { IO_CONCURRENCY, mapLimit } from './async.ts'
+import { PathSafety, assertParentWithinRoot, isPathWithin } from './fs-safety.ts'
 import { atomicWriteFile, hashRegularFile, isErrno, pathExists, sha256 } from './hash.ts'
 import { collectManifestFiles, validateManifest } from './manifest.ts'
 import { RootResolver } from './path-mapper.ts'
 import { targetKey } from './ids.ts'
 import { LockError, acquireLock, type LockHandle } from './lock.ts'
 import { rollbackJournalObject } from './rollback.ts'
-import { readLocalState, stateFilePath, writeJournal, writeLocalState } from './state.ts'
+import { pruneHistory, readLocalState, stateFilePath, writeJournal, writeLocalState } from './state.ts'
 import { preflightPlan, verifyPlanFiles, type VerifyReport } from './verify.ts'
 import { validateSyncPlan } from './planner.ts'
-import { assertParentWithinRoot, isPathWithin } from './fs-safety.ts'
-import type {
-  BlobSource,
-  LocalSyncState,
-  RootMapping,
-  SyncManifest,
-  SyncPlan,
-} from './types.ts'
+import type { BlobSource, RootMapping, SyncManifest, SyncPlan } from './types.ts'
 
 export type JournalState = 'prepared' | 'committing' | 'committed' | 'rolled-back'
-
 export interface JournalRecord {
-  targetPath: string
-  rootPath: string
-  rootId: string
-  relativePath: string
-  group: string
-  action: 'create' | 'update' | 'delete'
-  beforeHash: string | null
-  afterHash: string | null
-  backupFile: string | null
-  tempFile: string | null
-  committed: boolean
+  targetPath: string; rootPath: string; rootId: string; relativePath: string; group: string
+  action: 'create' | 'update' | 'delete'; beforeHash: string | null; afterHash: string | null
+  backupFile: string | null; tempFile: string | null; committed: boolean
 }
-
 export interface ApplyJournal {
-  schemaVersion: 1
-  journalId: string
-  planId: string
-  snapshotId: string
-  startedAt: string
-  finishedAt: string | null
-  state: JournalState
-  records: JournalRecord[]
-  createdDirs: string[]
-  previousStateFile: string | null
-  previousStateExisted: boolean
+  schemaVersion: 1; journalId: string; planId: string; snapshotId: string; startedAt: string
+  finishedAt: string | null; state: JournalState; records: JournalRecord[]; createdDirs: string[]
+  previousStateFile: string | null; previousStateExisted: boolean
 }
-
 export interface ApplyOptions {
-  readonly plan: SyncPlan
-  readonly manifest: SyncManifest
-  readonly roots: readonly RootMapping[]
-  readonly blobs: BlobSource
-  readonly stateDir: string
-  readonly lockStaleAfterMs?: number
-  readonly now?: () => Date
+  readonly plan: SyncPlan; readonly manifest: SyncManifest; readonly roots: readonly RootMapping[]
+  readonly blobs: BlobSource; readonly stateDir: string; readonly lockStaleAfterMs?: number; readonly now?: () => Date
 }
-
 export interface ApplyResult {
-  readonly ok: boolean
-  readonly journalId: string
-  readonly applied: readonly string[]
-  readonly rolledBack: boolean
-  readonly error?: string
-  readonly errorCode?: string
-  readonly verify?: VerifyReport
+  readonly ok: boolean; readonly journalId: string; readonly applied: readonly string[]; readonly rolledBack: boolean
+  readonly error?: string; readonly errorCode?: string; readonly verify?: VerifyReport
 }
 
-async function ensureDirWithinRoot(rootPath: string, dirPath: string, createdDirs: string[]): Promise<void> {
+async function ensureDirWithinRoot(rootPath: string, dirPath: string, createdDirs: string[], safety: PathSafety): Promise<void> {
   const rootAbs = resolve(rootPath)
-  let cursor = resolve(dirPath)
+  const dirAbs = resolve(dirPath)
+  if (safety.knowsDirectory(dirAbs)) return
+  if (dirAbs !== rootAbs && !isPathWithin(rootAbs, dirAbs)) throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootPath}`)
+  const rootReal = await safety.rootReal(rootAbs)
   const missing: string[] = []
-
+  let cursor = dirAbs
   for (let depth = 0; depth < 256; depth += 1) {
+    if (safety.knowsDirectory(cursor)) break
     try {
       const info = await stat(cursor)
       if (!info.isDirectory()) throw new Error(`NOT_A_DIRECTORY: ${cursor}`)
       break
     } catch (error) {
-      if (isErrno(error, 'ENOENT')) {
-        missing.push(cursor)
-        const parent = dirname(cursor)
-        if (parent === cursor) throw new Error(`ROOT_NOT_FOUND: ${rootAbs}`)
-        cursor = parent
-        continue
-      }
-      throw error
+      if (!isErrno(error, 'ENOENT')) throw error
+      missing.push(cursor)
+      const parent = dirname(cursor)
+      if (parent === cursor) throw new Error(`ROOT_NOT_FOUND: ${rootAbs}`)
+      cursor = parent
     }
   }
-
-  const rootReal = await realpath(rootAbs).catch(() => {
-    throw new Error(`ROOT_NOT_FOUND: ${rootAbs}`)
-  })
-  const ancestorReal = await realpath(cursor)
-  if (!isPathWithin(rootReal, ancestorReal)) {
-    throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootAbs}`)
+  if (missing.length > 0) {
+    const ancestorReal = await realpath(cursor)
+    if (!isPathWithin(rootReal, ancestorReal)) throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootAbs}`)
+    missing.reverse()
+    for (const dir of missing) { await mkdir(dir); createdDirs.push(dir) }
   }
-
-  missing.reverse()
-  for (const dir of missing) {
-    await mkdir(dir)
-    createdDirs.push(dir)
-  }
-
-  const finalReal = await realpath(dirPath)
-  if (!isPathWithin(rootReal, finalReal)) {
-    throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootAbs}`)
-  }
+  const finalReal = await realpath(dirAbs)
+  if (!isPathWithin(rootReal, finalReal)) throw new Error(`SYMLINK_ESCAPE: ${dirPath} resolves outside ${rootAbs}`)
+  safety.remember(dirAbs, finalReal)
 }
 
-async function writeTempFile(path: string, bytes: Uint8Array, mode: number): Promise<void> {
-  const handle = await open(path, 'wx', mode)
+const NOFOLLOW = typeof (constants as { O_NOFOLLOW?: number }).O_NOFOLLOW === 'number'
+  ? (constants as { O_NOFOLLOW: number }).O_NOFOLLOW
+  : 0
+
+async function writeTempFile(path: string, bytes: Uint8Array, mode: number): Promise<{ dev: number; ino: number }> {
+  const handle = await open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NOFOLLOW, mode)
   try {
     await handle.writeFile(bytes)
+    await handle.chmod(mode)
     await handle.sync()
-  } finally {
-    await handle.close()
-  }
+    const info = await handle.stat()
+    return { dev: info.dev, ino: info.ino }
+  } finally { await handle.close() }
 }
 
-function failureMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
+const failureMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 export async function applyPlan(options: ApplyOptions): Promise<ApplyResult> {
   const now = options.now ?? (() => new Date())
@@ -136,213 +96,157 @@ export async function applyPlan(options: ApplyOptions): Promise<ApplyResult> {
     })
   } catch (error) {
     return {
-      ok: false,
-      journalId: '',
-      applied: [],
-      rolledBack: false,
-      error: failureMessage(error),
+      ok: false, journalId: '', applied: [], rolledBack: false, error: failureMessage(error),
       errorCode: error instanceof LockError ? 'LOCKED' : 'LOCK_FAILED',
     }
   }
-
   let journal: ApplyJournal | undefined
   let journalWritten = false
-  let previousState: LocalSyncState | undefined
-
+  let backupDir = ''
   try {
     const manifestValidation = validateManifest(options.manifest)
-    if (!manifestValidation.ok) {
-      throw new Error(`MANIFEST_INVALID: ${manifestValidation.errors.join('; ')}`)
-    }
+    if (!manifestValidation.ok) throw new Error(`MANIFEST_INVALID: ${manifestValidation.errors.join('; ')}`)
     const planValidation = validateSyncPlan(options.plan)
-    if (!planValidation.ok) {
-      throw new Error(`PLAN_INVALID: ${planValidation.errors.join('; ')}`)
-    }
+    if (!planValidation.ok) throw new Error(`PLAN_INVALID: ${planValidation.errors.join('; ')}`)
     const plan = planValidation.plan
-    if (plan.manifestSnapshotId !== options.manifest.snapshotId) {
-      throw new Error('STALE_PLAN: plan snapshot does not match manifest')
-    }
-    if (plan.mode !== options.manifest.mode) {
-      throw new Error('STALE_PLAN: plan mode does not match manifest')
-    }
+    if (plan.manifestSnapshotId !== options.manifest.snapshotId) throw new Error('STALE_PLAN: plan snapshot does not match manifest')
+    if (plan.mode !== options.manifest.mode) throw new Error('STALE_PLAN: plan mode does not match manifest')
     const preflight = preflightPlan(plan)
     if (!preflight.ok) throw new Error(`PLAN_BLOCKED: ${preflight.reasons.join(', ')}`)
 
     const resolver = new RootResolver(options.roots)
-    const rootById = new Map(resolver.getRoots().map((root) => [root.id, root]))
+    const safety = new PathSafety()
     const baselineState = await readLocalState(options.stateDir)
+    const previousStateExisted = await pathExists(stateFilePath(options.stateDir))
     const manifestFiles = collectManifestFiles(options.manifest)
     const manifestByTarget = new Map(manifestFiles.map((file) => [targetKey(file.rootId, file.relativePath), file]))
     const planByTarget = new Map(plan.entries.map((entry) => [targetKey(entry.rootId, entry.relativePath), entry]))
-
     if (planByTarget.size !== manifestFiles.length || manifestByTarget.size !== manifestFiles.length) {
       throw new Error('STALE_PLAN: plan entries do not match manifest files')
     }
     for (const [key, file] of manifestByTarget) {
       const entry = planByTarget.get(key)
-      if (
-        entry === undefined
-        || entry.remoteHash !== file.hash
-        || entry.group !== file.group
-        || entry.id !== file.id
-        || (entry.size !== undefined && entry.size !== file.size)
-      ) {
+      if (entry === undefined || entry.remoteHash !== file.hash || entry.group !== file.group
+        || entry.id !== file.id || (entry.size !== undefined && entry.size !== file.size)) {
         throw new Error(`STALE_PLAN: plan entry mismatch for ${key}`)
       }
     }
 
     const rootsToCheck = new Set(plan.entries.filter((entry) => entry.action !== 'blocked').map((entry) => entry.rootId))
-    for (const rootId of rootsToCheck) {
-      const root = rootById.get(rootId)
+    await Promise.all([...rootsToCheck].map(async (rootId) => {
+      const root = resolver.getRoot(rootId)
       if (root === undefined) throw new Error(`ROOT_UNMAPPED: ${rootId}`)
-      const info = await stat(root.path)
-      if (!info.isDirectory()) throw new Error(`ROOT_NOT_A_DIRECTORY: ${root.path}`)
-      await realpath(root.path)
-    }
+      await safety.rootReal(root.path)
+    }))
 
+    const targetEntries = plan.entries.filter((entry) => entry.action === 'create' || entry.action === 'update' || entry.action === 'unchanged')
     const blobByTarget = new Map<string, Uint8Array>()
-    for (const entry of plan.entries) {
-      if (entry.action !== 'create' && entry.action !== 'update' && entry.action !== 'unchanged') continue
+    const prechecked = await mapLimit(targetEntries, IO_CONCURRENCY, async (entry) => {
       const key = targetKey(entry.rootId, entry.relativePath)
       const resolved = resolver.resolve(entry.rootId, entry.relativePath)
       if (!resolved.ok) throw new Error(`${resolved.code}: ${resolved.message}`)
       if (entry.remoteHash === undefined) throw new Error(`MISSING_REMOTE_HASH: ${key}`)
-      const root = rootById.get(entry.rootId)
+      const root = resolver.getRoot(entry.rootId)
       if (root === undefined) throw new Error(`ROOT_UNMAPPED: ${entry.rootId}`)
-      if (entry.targetPath !== undefined && entry.targetPath !== resolved.absolutePath) {
-        throw new Error(`STALE_PLAN_TARGET: ${key}`)
-      }
-      await assertParentWithinRoot(root.path, resolved.absolutePath)
+      if (entry.targetPath !== undefined && entry.targetPath !== resolved.absolutePath) throw new Error(`STALE_PLAN_TARGET: ${key}`)
+      await safety.assertParent(root.path, resolved.absolutePath)
       const current = await hashRegularFile(resolved.absolutePath)
-
       if (entry.action === 'create') {
         if (current !== undefined) throw new Error(`STALE_PLAN_TARGET: ${key} appeared after planning`)
       } else if (entry.action === 'update') {
         const overwriteEntry = entry.reason === 'OVERWRITE_UNMANAGED' || entry.reason === 'OVERWRITE_MODIFIED'
-        if (
-          current === undefined
-          || entry.localHash === undefined
-          || current !== entry.localHash
-          || (!overwriteEntry && baselineState.files[key]?.hash !== entry.localHash)
-        ) {
+        if (current === undefined || entry.localHash === undefined || current !== entry.localHash
+          || (!overwriteEntry && baselineState.files[key]?.hash !== entry.localHash)) {
           throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`)
         }
-      } else if (current !== entry.remoteHash) {
-        throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`)
-      }
-
-      if (entry.action === 'create' || entry.action === 'update') {
-        const bytes = await options.blobs.read(entry.remoteHash)
-        const manifestFile = manifestByTarget.get(key)
-        if (manifestFile === undefined) throw new Error(`STALE_PLAN: missing manifest file for ${key}`)
-        if (bytes.byteLength !== manifestFile.size) {
-          throw new Error(`BLOB_SIZE_MISMATCH: ${entry.remoteHash}`)
-        }
-        if (sha256(bytes) !== entry.remoteHash) {
-          throw new Error(`BLOB_HASH_MISMATCH: ${entry.remoteHash}`)
-        }
-        blobByTarget.set(key, bytes)
-      }
-    }
+      } else if (current !== entry.remoteHash) throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`)
+      if (entry.action === 'unchanged') return { key, bytes: undefined as Uint8Array | undefined }
+      const bytes = await options.blobs.read(entry.remoteHash)
+      const manifestFile = manifestByTarget.get(key)
+      if (manifestFile === undefined) throw new Error(`STALE_PLAN: missing manifest file for ${key}`)
+      if (bytes.byteLength !== manifestFile.size) throw new Error(`BLOB_SIZE_MISMATCH: ${entry.remoteHash}`)
+      if (sha256(bytes) !== entry.remoteHash) throw new Error(`BLOB_HASH_MISMATCH: ${entry.remoteHash}`)
+      return { key, bytes }
+    })
+    for (const item of prechecked) if (item.bytes !== undefined) blobByTarget.set(item.key, item.bytes)
 
     const startedAt = now().toISOString()
     const journalId = `txn-${now().getTime()}-${randomUUID().slice(0, 8)}`
-    const records: JournalRecord[] = plan.entries
-      .filter((entry) => entry.action === 'create' || entry.action === 'update')
-      .map((entry) => {
-        const resolved = resolver.resolve(entry.rootId, entry.relativePath)
-        if (!resolved.ok) throw new Error(`${resolved.code}: ${resolved.message}`)
-        const root = rootById.get(entry.rootId)
-        if (root === undefined) throw new Error(`ROOT_UNMAPPED: ${entry.rootId}`)
-        return {
-          targetPath: entry.targetPath ?? resolved.absolutePath,
-          rootPath: resolve(root.path),
-          rootId: entry.rootId,
-          relativePath: entry.relativePath,
-          group: entry.group,
-          action: entry.action as 'create' | 'update',
-          beforeHash: entry.action === 'update' ? (entry.localHash ?? null) : null,
-          afterHash: entry.remoteHash ?? null,
-          backupFile: null,
-          tempFile: null,
-          committed: false,
-        }
-      })
-
-    journal = {
-      schemaVersion: 1,
-      journalId,
-      planId: plan.planId,
-      snapshotId: options.manifest.snapshotId,
-      startedAt,
-      finishedAt: null,
-      state: 'prepared',
-      records,
-      createdDirs: [],
-      previousStateFile: null,
-      previousStateExisted: false,
-    }
-    await writeJournal(options.stateDir, journal)
-    journalWritten = true
-
-    const backupDir = join(options.stateDir, 'backups', journalId)
+    backupDir = join(options.stateDir, 'backups', journalId)
     await mkdir(backupDir, { recursive: true })
-    journal.state = 'committing'
-    await writeJournal(options.stateDir, journal)
-
-    const planEntriesByTarget = new Map(plan.entries.map((entry) => [targetKey(entry.rootId, entry.relativePath), entry]))
-    for (let index = 0; index < journal.records.length; index += 1) {
-      const record = journal.records[index]
-      if (record === undefined) continue
-      const key = targetKey(record.rootId, record.relativePath)
-      const entry = planEntriesByTarget.get(key)
-      if (entry === undefined) throw new Error(`INTERNAL: missing plan entry ${key}`)
-      const resolved = resolver.resolve(record.rootId, record.relativePath)
+    const previousStateFile = join(backupDir, 'state.before.json')
+    await atomicWriteFile(previousStateFile, `${JSON.stringify(baselineState, null, 2)}\n`)
+    const records: JournalRecord[] = []
+    let index = 0
+    for (const entry of plan.entries) {
+      if (entry.action !== 'create' && entry.action !== 'update') continue
+      const resolved = resolver.resolve(entry.rootId, entry.relativePath)
       if (!resolved.ok) throw new Error(`${resolved.code}: ${resolved.message}`)
-      const root = resolver.getRoots().find((candidate) => candidate.id === record.rootId)
+      const root = resolver.getRoot(entry.rootId)
+      if (root === undefined) throw new Error(`ROOT_UNMAPPED: ${entry.rootId}`)
+      const targetPath = entry.targetPath ?? resolved.absolutePath
+      records.push({
+        targetPath, rootPath: resolve(root.path), rootId: entry.rootId, relativePath: entry.relativePath, group: entry.group,
+        action: entry.action as 'create' | 'update',
+        beforeHash: entry.action === 'update' ? (entry.localHash ?? null) : null,
+        afterHash: entry.remoteHash ?? null,
+        backupFile: entry.action === 'update' ? join(backupDir, `${index}-${basename(targetPath)}.bak`) : null,
+        tempFile: join(dirname(targetPath), `.dsh-config-sync-${journalId}-${index}.tmp`),
+        committed: false,
+      })
+      index += 1
+    }
+    journal = {
+      schemaVersion: 1, journalId, planId: plan.planId, snapshotId: options.manifest.snapshotId, startedAt,
+      finishedAt: null, state: 'committing', records, createdDirs: [], previousStateFile, previousStateExisted,
+    }
+    for (const record of records) {
+      const root = resolver.getRoot(record.rootId)
       if (root === undefined) throw new Error(`ROOT_UNMAPPED: ${record.rootId}`)
+      await ensureDirWithinRoot(root.path, dirname(record.targetPath), journal.createdDirs, safety)
+    }
+    const tempIdentity = new Map<string, { dev: number; ino: number }>()
+    await mapLimit(records, IO_CONCURRENCY, async (record) => {
+      const key = targetKey(record.rootId, record.relativePath)
       const bytes = blobByTarget.get(key)
       if (bytes === undefined) throw new Error(`INTERNAL: missing blob for ${key}`)
-
-      await ensureDirWithinRoot(root.path, dirname(record.targetPath), journal.createdDirs)
-      await writeJournal(options.stateDir, journal)
-
-      if (record.action === 'update') {
-        const current = await hashRegularFile(record.targetPath)
-        if (current === undefined || record.beforeHash === null || current !== record.beforeHash) {
-          throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`)
-        }
-        const backupFile = join(backupDir, `${index}-${basename(record.targetPath)}.bak`)
-        await copyFile(record.targetPath, backupFile)
-        if (await hashRegularFile(backupFile) !== record.beforeHash) {
-          throw new Error(`BACKUP_VERIFY_FAILED: ${key}`)
-        }
-        record.backupFile = backupFile
-        await writeJournal(options.stateDir, journal)
-      } else {
-        const current = await hashRegularFile(record.targetPath)
-        if (current !== undefined) throw new Error(`STALE_PLAN_TARGET: ${key} appeared after planning`)
-      }
-
-      const tempFile = join(dirname(record.targetPath), `.dsh-config-sync-${journalId}-${index}.tmp`)
-      record.tempFile = tempFile
-      await writeJournal(options.stateDir, journal)
-      const mode = record.action === 'update'
-        ? (await stat(record.targetPath)).mode & 0o777
-        : 0o666
-      await writeTempFile(tempFile, bytes, mode)
-
-      const currentBeforeRename = await hashRegularFile(record.targetPath)
+      await assertParentWithinRoot(record.rootPath, record.targetPath)
+      const current = await hashRegularFile(record.targetPath)
       if (record.action === 'create') {
-        if (currentBeforeRename !== undefined) throw new Error(`STALE_PLAN_TARGET: ${key} appeared before rename`)
-      } else if (currentBeforeRename !== record.beforeHash) {
-        throw new Error(`STALE_PLAN_TARGET: ${key} changed before rename`)
+        if (current !== undefined) throw new Error(`STALE_PLAN_TARGET: ${key} appeared after planning`)
+        await assertParentWithinRoot(record.rootPath, record.targetPath)
+        tempIdentity.set(key, await writeTempFile(record.tempFile!, bytes, 0o666))
+        return
       }
+      if (current === undefined || record.beforeHash === null || current !== record.beforeHash) {
+        throw new Error(`STALE_PLAN_TARGET: ${key} changed after planning`)
+      }
+      const backupFile = record.backupFile!
+      await copyFile(record.targetPath, backupFile)
+      if (await hashRegularFile(backupFile) !== record.beforeHash) throw new Error(`BACKUP_VERIFY_FAILED: ${key}`)
+      const mode = (await stat(record.targetPath)).mode & 0o777
+      await assertParentWithinRoot(record.rootPath, record.targetPath)
+      tempIdentity.set(key, await writeTempFile(record.tempFile!, bytes, mode))
+    })
 
-      await rename(tempFile, record.targetPath)
+    await writeJournal(options.stateDir, journal)
+    journalWritten = true
+    for (const record of records) {
+      const key = targetKey(record.rootId, record.relativePath)
+      await assertParentWithinRoot(record.rootPath, record.targetPath)
+      const current = await hashRegularFile(record.targetPath)
+      if (record.action === 'create') {
+        if (current !== undefined) throw new Error(`STALE_PLAN_TARGET: ${key} appeared before rename`)
+      } else if (current !== record.beforeHash) throw new Error(`STALE_PLAN_TARGET: ${key} changed before rename`)
+      await rename(record.tempFile!, record.targetPath)
+      const placed = await lstat(record.targetPath)
+      const expected = tempIdentity.get(key)
+      if (!placed.isFile() || expected === undefined || placed.dev !== expected.dev || placed.ino !== expected.ino) {
+        throw new Error(`RENAME_PLACEMENT_MISMATCH: ${key}`)
+      }
+      await assertParentWithinRoot(record.rootPath, record.targetPath)
       record.tempFile = null
       record.committed = true
-      await writeJournal(options.stateDir, journal)
     }
 
     const verify = await verifyPlanFiles(plan, options.roots)
@@ -350,49 +254,19 @@ export async function applyPlan(options: ApplyOptions): Promise<ApplyResult> {
       const failed = verify.checks.filter((item) => !item.ok).map((item) => `${item.code}:${item.target ?? ''}`)
       throw new Error(`VERIFY_FAILED: ${failed.join(', ')}`)
     }
-
-    previousState = await readLocalState(options.stateDir)
-    const previousStateExisted = await pathExists(stateFilePath(options.stateDir))
-    const previousStateFile = join(backupDir, 'state.before.json')
-    await atomicWriteFile(previousStateFile, `${JSON.stringify(previousState, null, 2)}\n`)
-    journal.previousStateFile = previousStateFile
-    journal.previousStateExisted = previousStateExisted
-    await writeJournal(options.stateDir, journal)
-
     const appliedAt = now().toISOString()
-    const nextFiles: Record<string, {
-      group: string
-      rootId: string
-      relativePath: string
-      hash: string
-      appliedAt: string
-    }> = { ...previousState.files }
+    const nextFiles: Record<string, { group: string; rootId: string; relativePath: string; hash: string; appliedAt: string }> = { ...baselineState.files }
     for (const file of manifestFiles) {
       nextFiles[targetKey(file.rootId, file.relativePath)] = {
-        group: file.group,
-        rootId: file.rootId,
-        relativePath: file.relativePath,
-        hash: file.hash,
-        appliedAt,
+        group: file.group, rootId: file.rootId, relativePath: file.relativePath, hash: file.hash, appliedAt,
       }
     }
-    await writeLocalState(options.stateDir, {
-      schemaVersion: 1,
-      appliedSnapshotId: options.manifest.snapshotId,
-      files: nextFiles,
-    })
-
+    await writeLocalState(options.stateDir, { schemaVersion: 1, appliedSnapshotId: options.manifest.snapshotId, files: nextFiles })
     journal.state = 'committed'
     journal.finishedAt = now().toISOString()
     await writeJournal(options.stateDir, journal)
-
-    return {
-      ok: true,
-      journalId,
-      applied: journal.records.map((record) => record.targetPath),
-      rolledBack: false,
-      verify,
-    }
+    await pruneHistory(options.stateDir).catch(() => undefined)
+    return { ok: true, journalId, applied: journal.records.map((record) => record.targetPath), rolledBack: false, verify }
   } catch (error) {
     let rolledBack = false
     let rollbackError = ''
@@ -401,19 +275,17 @@ export async function applyPlan(options: ApplyOptions): Promise<ApplyResult> {
         const result = await rollbackJournalObject(options.stateDir, journal, { now })
         rolledBack = result.ok
         if (!result.ok) rollbackError = result.error ?? 'rollback failed'
-      } catch (rollbackFailure) {
-        rollbackError = failureMessage(rollbackFailure)
-      }
+      } catch (rollbackFailure) { rollbackError = failureMessage(rollbackFailure) }
+    } else if (journal !== undefined) {
+      await Promise.all(journal.records.map((record) => (record.tempFile === null ? Promise.resolve() : rm(record.tempFile, { force: true }).catch(() => undefined))))
+      for (const dir of [...journal.createdDirs].reverse()) await rmdir(dir).catch(() => undefined)
+      if (backupDir !== '') await rm(backupDir, { recursive: true, force: true }).catch(() => undefined)
     }
     const message = failureMessage(error)
-    const errorCode = rollbackError.length > 0 ? 'ROLLBACK_FAILED' : undefined
     return {
-      ok: false,
-      journalId: journal?.journalId ?? '',
-      applied: [],
-      rolledBack,
+      ok: false, journalId: journal?.journalId ?? '', applied: [], rolledBack,
       error: rollbackError.length > 0 ? `${message}; rollback: ${rollbackError}` : message,
-      ...(errorCode === undefined ? {} : { errorCode }),
+      ...(rollbackError.length > 0 ? { errorCode: 'ROLLBACK_FAILED' } : {}),
     }
   } finally {
     if (lock !== undefined) await lock.release().catch(() => undefined)

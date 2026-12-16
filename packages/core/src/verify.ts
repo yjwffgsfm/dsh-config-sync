@@ -1,55 +1,35 @@
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { parseDocument } from 'yaml'
-import { createFsProbe, hashRegularFile, isErrno } from './hash.ts'
+import { IO_CONCURRENCY, mapLimit } from './async.ts'
+import { PathSafety } from './fs-safety.ts'
+import { isErrno, readRegularFile } from './hash.ts'
 import { RootResolver } from './path-mapper.ts'
 import { readJournal } from './state.ts'
-import { assertParentWithinRoot } from './fs-safety.ts'
 import { validateSyncPlan } from './planner.ts'
 import type { RootMapping, SyncPlan } from './types.ts'
 
-export interface VerifyCheck {
-  readonly code: string
-  readonly ok: boolean
-  readonly target?: string
-  readonly message: string
-}
+export interface VerifyCheck { readonly code: string; readonly ok: boolean; readonly target?: string; readonly message: string }
+export interface VerifyReport { readonly ok: boolean; readonly checks: readonly VerifyCheck[] }
+export interface PreflightResult { readonly ok: boolean; readonly reasons: readonly string[] }
+const check = (code: string, ok: boolean, target: string, message: string): VerifyCheck => ({ code, ok, target, message })
 
-export interface VerifyReport {
-  readonly ok: boolean
-  readonly checks: readonly VerifyCheck[]
-}
-
-export interface PreflightResult {
-  readonly ok: boolean
-  readonly reasons: readonly string[]
-}
-
-/** Pure preflight over a plan; filesystem and parser checks run during apply/verify. */
 export function preflightPlan(plan: SyncPlan): PreflightResult {
-  const reasons: string[] = []
   const validation = validateSyncPlan(plan)
   if (!validation.ok) {
-    reasons.push(`invalid-plan:${validation.errors[0] ?? 'malformed'}`)
+    const reasons = [`invalid-plan:${validation.errors[0] ?? 'malformed'}`]
     const rawBlockers = (plan as unknown as { blockers?: unknown } | null | undefined)?.blockers
-    if (Array.isArray(rawBlockers) && rawBlockers.length > 0) {
-      reasons.push(`blockers:${rawBlockers.length}`)
-    }
+    if (Array.isArray(rawBlockers) && rawBlockers.length > 0) reasons.push(`blockers:${rawBlockers.length}`)
     return { ok: false, reasons }
   }
   const normalized = validation.plan
-  if (normalized.mode !== 'config-only' && normalized.mode !== 'config-and-plugins') {
-    reasons.push(`unsupported-mode:${normalized.mode}`)
-  }
+  const reasons: string[] = []
+  if (normalized.mode !== 'config-only' && normalized.mode !== 'config-and-plugins') reasons.push(`unsupported-mode:${normalized.mode}`)
   if (normalized.blockers.length > 0) reasons.push(`blockers:${normalized.blockers.length}`)
   if (normalized.summary.conflict > 0) reasons.push(`conflicts:${normalized.summary.conflict}`)
   if (normalized.summary.blocked > 0) reasons.push(`blocked:${normalized.summary.blocked}`)
   if (normalized.summary.delete > 0) reasons.push('deletes-disabled')
   return { ok: reasons.length === 0, reasons }
-}
-
-function check(code: string, ok: boolean, target: string, message: string): VerifyCheck {
-  return { code, ok, target, message }
 }
 
 function safetyCode(error: unknown): string {
@@ -60,177 +40,86 @@ function safetyCode(error: unknown): string {
   return 'PATH_ESCAPE'
 }
 
-export async function verifyFileSyntax(
-  absolutePath: string,
-  relativePath: string,
-  target: string,
-): Promise<VerifyCheck[]> {
+function verifyTextSyntax(relativePath: string, text: string, target: string): VerifyCheck[] {
   const ext = extname(relativePath).toLowerCase()
-  if (ext !== '.json' && ext !== '.yaml' && ext !== '.yml') return []
-  const text = await readFile(absolutePath, 'utf8')
   if (ext === '.json') {
-    try {
-      JSON.parse(text.replace(/^\uFEFF/, ''))
-      return [check('SYNTAX_OK', true, target, 'JSON parsed successfully.')]
-    } catch (error) {
+    try { JSON.parse(text.replace(/^\uFEFF/, '')); return [check('SYNTAX_OK', true, target, 'JSON parsed successfully.')] } catch (error) {
       return [check('SYNTAX_ERROR', false, target, `JSON parse failed: ${error instanceof Error ? error.message : String(error)}`)]
     }
   }
+  if (ext !== '.yaml' && ext !== '.yml') return []
   try {
     const document = parseDocument(text)
-    if (document.errors.length > 0) {
-      return [check(
-        'SYNTAX_ERROR',
-        false,
-        target,
-        `YAML parse failed: ${document.errors.map((error) => error.message).join('; ')}`,
-      )]
-    }
-    return [check('SYNTAX_OK', true, target, 'YAML parsed successfully.')]
+    if (document.errors.length === 0) return [check('SYNTAX_OK', true, target, 'YAML parsed successfully.')]
+    return [check('SYNTAX_ERROR', false, target, `YAML parse failed: ${document.errors.map((error) => error.message).join('; ')}`)]
   } catch (error) {
     return [check('SYNTAX_ERROR', false, target, `YAML parse failed: ${error instanceof Error ? error.message : String(error)}`)]
   }
 }
 
-export async function verifyPlanFiles(
-  plan: SyncPlan,
-  roots: readonly RootMapping[],
-): Promise<VerifyReport> {
-  const resolver = new RootResolver(roots)
-  const probe = createFsProbe()
-  const checks: VerifyCheck[] = []
+export async function verifyFileSyntax(absolutePath: string, relativePath: string, target: string): Promise<VerifyCheck[]> {
+  const ext = extname(relativePath).toLowerCase()
+  return ext === '.json' || ext === '.yaml' || ext === '.yml'
+    ? verifyTextSyntax(relativePath, await readFile(absolutePath, 'utf8'), target)
+    : []
+}
 
-  for (const entry of plan.entries) {
-    if (entry.action === 'blocked' || entry.action === 'conflict' || entry.action === 'delete') continue
-    const target = `${entry.rootId}|${entry.relativePath}`
-    const resolved = resolver.resolve(entry.rootId, entry.relativePath)
-    if (!resolved.ok) {
-      checks.push(check(resolved.code, false, target, resolved.message))
-      continue
-    }
-    if (entry.remoteHash === undefined) {
-      checks.push(check('MISSING_REMOTE_HASH', false, target, 'Plan entry has no remote hash.'))
-      continue
-    }
-
-    try {
-      const root = resolver.getRoots().find((candidate) => candidate.id === entry.rootId)
-      if (root === undefined) {
-        checks.push(check('ROOT_UNMAPPED', false, target, `Root "${entry.rootId}" is not mapped.`))
-        continue
-      }
-      try {
-        await assertParentWithinRoot(root.path, resolved.absolutePath)
-      } catch (error) {
-        checks.push(check(
-          safetyCode(error),
-          false,
-          target,
-          error instanceof Error ? error.message : String(error),
-        ))
-        continue
-      }
-      const actual = await probe.hashOf({
-        rootId: entry.rootId,
-        relativePath: entry.relativePath,
-        absolutePath: resolved.absolutePath,
-      })
-      if (actual === undefined) {
-        checks.push(check('FILE_MISSING', false, target, 'Target file does not exist.'))
-        continue
-      }
-      if (actual !== entry.remoteHash) {
-        checks.push(check('HASH_MISMATCH', false, target, `Expected ${entry.remoteHash}, got ${actual}.`))
-        continue
-      }
-      checks.push(check('HASH_MATCH', true, target, 'File hash matches the manifest.'))
-      checks.push(...await verifyFileSyntax(resolved.absolutePath, entry.relativePath, target))
-    } catch (error) {
-      checks.push(check(
-        'VERIFY_READ_FAILED',
-        false,
-        target,
-        error instanceof Error ? error.message : String(error),
-      ))
-    }
+async function verifyOne(
+  resolver: RootResolver, safety: PathSafety, rootId: string, relativePath: string,
+  targetPath: string | undefined, hash: string | undefined, missingCode = 'MISSING_REMOTE_HASH',
+): Promise<VerifyCheck[]> {
+  const target = `${rootId}|${relativePath}`
+  const resolved = resolver.resolve(rootId, relativePath)
+  if (!resolved.ok) return [check(resolved.code, false, target, resolved.message)]
+  if (hash === undefined) {
+    return [check(missingCode, false, target, missingCode === 'HASH_MISMATCH' ? `Expected null, got file content.` : 'Plan entry has no remote hash.')]
   }
+  const root = resolver.getRoot(rootId)
+  if (root === undefined) return [check('ROOT_UNMAPPED', false, target, `Root "${rootId}" is not mapped.`)]
+  try { await safety.assertParent(root.path, targetPath ?? resolved.absolutePath) } catch (error) {
+    return [check(safetyCode(error), false, target, error instanceof Error ? error.message : String(error))]
+  }
+  if (targetPath !== undefined && targetPath !== resolved.absolutePath) {
+    return [check('TARGET_PATH_CHANGED', false, target, 'Journal target path no longer matches the root map.')]
+  }
+  try {
+    const file = await readRegularFile(resolved.absolutePath)
+    if (file === undefined) return [check('FILE_MISSING', false, target, 'Target file does not exist.')]
+    if (file.hash !== hash) return [check('HASH_MISMATCH', false, target, `Expected ${hash}, got ${file.hash}.`)]
+    return [check('HASH_MATCH', true, target, 'File hash matches the manifest.'), ...verifyTextSyntax(relativePath, file.bytes.toString('utf8'), target)]
+  } catch (error) {
+    if (isErrno(error, 'ENOENT')) return [check('FILE_MISSING', false, target, 'Target file does not exist.')]
+    return [check('VERIFY_READ_FAILED', false, target, error instanceof Error ? error.message : String(error))]
+  }
+}
 
+export async function verifyPlanFiles(plan: SyncPlan, roots: readonly RootMapping[]): Promise<VerifyReport> {
+  const resolver = new RootResolver(roots)
+  const safety = new PathSafety()
+  const entries = plan.entries.filter((entry) => entry.action !== 'blocked' && entry.action !== 'conflict' && entry.action !== 'delete')
+  const groups = await mapLimit(entries, IO_CONCURRENCY, (entry) => verifyOne(resolver, safety, entry.rootId, entry.relativePath, undefined, entry.remoteHash))
+  const checks = groups.flat()
   return { ok: checks.every((item) => item.ok), checks }
 }
 
-export async function verifyJournalFiles(
-  stateDir: string,
-  journalId: string,
-  roots: readonly RootMapping[],
-): Promise<VerifyReport> {
+export async function verifyJournalFiles(stateDir: string, journalId: string, roots: readonly RootMapping[]): Promise<VerifyReport> {
   const journal = await readJournal(stateDir, journalId)
   const resolver = new RootResolver(roots)
-  const checks: VerifyCheck[] = []
-
-  if (journal.state !== 'committed') {
-    checks.push(check('JOURNAL_STATE', false, journalId, `Journal state is ${journal.state}, not committed.`))
-  } else {
-    checks.push(check('JOURNAL_STATE', true, journalId, 'Journal is committed.'))
-  }
-
-  for (const record of journal.records) {
-    const target = `${record.rootId}|${record.relativePath}`
-    if (!record.committed) {
-      if (journal.state === 'committed') {
-        checks.push(check('RECORD_NOT_COMMITTED', false, target, 'Journal is committed but this record was not committed.'))
-      }
-      continue
+  const safety = new PathSafety()
+  const checks: VerifyCheck[] = [journal.state === 'committed'
+    ? check('JOURNAL_STATE', true, journalId, 'Journal is committed.')
+    : check('JOURNAL_STATE', false, journalId, `Journal state is ${journal.state}, not committed.`)]
+  const active = journal.records.filter((record) => {
+    if (record.committed) return true
+    if (journal.state === 'committed') {
+      checks.push(check('RECORD_NOT_COMMITTED', false, `${record.rootId}|${record.relativePath}`, 'Journal is committed but this record was not committed.'))
     }
-    const resolved = resolver.resolve(record.rootId, record.relativePath)
-    if (!resolved.ok) {
-      checks.push(check(resolved.code, false, target, resolved.message))
-      continue
-    }
-    if (resolved.absolutePath !== record.targetPath) {
-      checks.push(check('TARGET_PATH_CHANGED', false, target, 'Journal target path no longer matches the root map.'))
-      continue
-    }
-    try {
-      const root = resolver.getRoots().find((candidate) => candidate.id === record.rootId)
-      if (root === undefined) {
-        checks.push(check('ROOT_UNMAPPED', false, target, `Root "${record.rootId}" is not mapped.`))
-        continue
-      }
-      try {
-        await assertParentWithinRoot(root.path, record.targetPath)
-      } catch (error) {
-        checks.push(check(
-          safetyCode(error),
-          false,
-          target,
-          error instanceof Error ? error.message : String(error),
-        ))
-        continue
-      }
-      const actual = await hashRegularFile(record.targetPath)
-      if (actual === undefined) {
-        checks.push(check('FILE_MISSING', false, target, 'Journal target is missing.'))
-        continue
-      }
-      if (record.afterHash === null || actual !== record.afterHash) {
-        checks.push(check('HASH_MISMATCH', false, target, `Expected ${record.afterHash ?? 'null'}, got ${actual}.`))
-        continue
-      }
-      checks.push(check('HASH_MATCH', true, target, 'Journal target matches afterHash.'))
-      checks.push(...await verifyFileSyntax(record.targetPath, record.relativePath, target))
-    } catch (error) {
-      if (isErrno(error, 'ENOENT')) {
-        checks.push(check('FILE_MISSING', false, target, 'Journal target is missing.'))
-      } else {
-        checks.push(check(
-          'VERIFY_READ_FAILED',
-          false,
-          target,
-          error instanceof Error ? error.message : String(error),
-        ))
-      }
-    }
-  }
-
+    return false
+  })
+  const groups = await mapLimit(active, IO_CONCURRENCY, (record) => verifyOne(
+    resolver, safety, record.rootId, record.relativePath, record.targetPath,
+    record.afterHash ?? undefined, record.afterHash === null ? 'HASH_MISMATCH' : 'MISSING_REMOTE_HASH',
+  ))
+  for (const group of groups) checks.push(...group)
   return { ok: checks.every((item) => item.ok), checks }
 }

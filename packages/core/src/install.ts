@@ -5,25 +5,9 @@ import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
 
-export interface InstallResult {
-  readonly ok: boolean
-  readonly skipped?: boolean
-  readonly command?: string
-  readonly error?: string
-  readonly output?: string
-}
-
-export interface InstallOptions {
-  readonly profileRoot: string
-  readonly timeoutMs?: number
-  readonly nodeExecutable?: string
-  readonly pnpmCjs?: string
-}
-
-interface PnpmRunner {
-  readonly node: string
-  readonly pnpmCjs: string
-}
+export interface InstallResult { readonly ok: boolean; readonly skipped?: boolean; readonly command?: string; readonly error?: string; readonly output?: string }
+export interface InstallOptions { readonly profileRoot: string; readonly timeoutMs?: number; readonly nodeExecutable?: string; readonly pnpmCjs?: string }
+interface PnpmRunner { readonly node: string; readonly pnpmCjs: string }
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -40,16 +24,10 @@ function candidateRunners(): PnpmRunner[] {
   const resourcesPath = (process as { readonly resourcesPath?: string }).resourcesPath
   if (typeof resourcesPath === 'string' && resourcesPath.length > 0) {
     const deps = join(resourcesPath, 'runtime', 'primary-runtime', 'dependencies')
-    candidates.push({
-      node: join(deps, 'node', 'bin', nodeName),
-      pnpmCjs: join(deps, 'pnpm', 'bin', 'pnpm.cjs'),
-    })
+    candidates.push({ node: join(deps, 'node', 'bin', nodeName), pnpmCjs: join(deps, 'pnpm', 'bin', 'pnpm.cjs') })
   }
   const execDir = dirname(process.execPath)
-  candidates.push({
-    node: process.execPath,
-    pnpmCjs: join(execDir, '..', '..', 'pnpm', 'bin', 'pnpm.cjs'),
-  })
+  candidates.push({ node: process.execPath, pnpmCjs: join(execDir, '..', '..', 'pnpm', 'bin', 'pnpm.cjs') })
   return candidates
 }
 
@@ -66,8 +44,7 @@ export async function resolvePnpmRunner(overrides: Pick<InstallOptions, 'nodeExe
 }
 
 function failureText(error: unknown): string {
-  if (error instanceof Error) return error.message
-  return String(error)
+  return error instanceof Error ? error.message : String(error)
 }
 
 export async function installProfileDependencies(options: InstallOptions): Promise<InstallResult> {
@@ -87,17 +64,14 @@ export async function installProfileDependencies(options: InstallOptions): Promi
       maxBuffer: 8 * 1024 * 1024,
       env: { ...process.env, npm_config_yes: 'true' },
     })
-    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim()
-    return { ok: true, command, output: output.slice(-4000) }
+    return { ok: true, command, output: `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().slice(-4000) }
   } catch (error) {
-    const output = typeof error === 'object' && error !== null
-      ? `${(error as { stdout?: unknown }).stdout ?? ''}${(error as { stderr?: unknown }).stderr ?? ''}`.trim()
-      : ''
+    const failure = error as { stdout?: unknown; stderr?: unknown }
     return {
       ok: false,
       command,
       error: failureText(error),
-      output: output.slice(-4000),
+      output: `${failure.stdout ?? ''}${failure.stderr ?? ''}`.trim().slice(-4000),
     }
   }
 }

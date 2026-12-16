@@ -1,35 +1,17 @@
 # dsh-config-sync
 
-DeepSeek Harness 配置与插件迁移插件。项目使用一套 TypeScript + Node ESM 内核覆盖 Windows、macOS、Linux，提供可读快照、路径根映射、服务端计划、事务化应用、插件依赖安装、自检和回滚。
+DeepSeek Harness 配置与插件迁移插件：抓取可读快照、生成并审阅计划、事务化应用、校验、Git 同步与回滚。仓库根目录就是可安装的 DSH bundle `@dsh-config-sync/dsh-plugin`。
 
-## 交付内容
+## 目录
 
-仓库根目录本身即 DSH 插件包 `@dsh-config-sync/dsh-plugin`（根 `package.json` 声明 `dsh.bundle`），同时包含三个工作区包：
+- 根目录 `src` / `test` / `dist` / `cordis.patch.yml` / `locale`：Host 插件入口、路由与设置保存、测试、构建产物、bundle 声明和语言资源。
+- `packages/core`：路径解析与根映射、扫描、清单、计划、事务 apply、verify、rollback、锁、状态、快照仓库、Git 同步与依赖安装。
+- `packages/cli`：独立命令行 `dsh-config-sync`，不依赖 DSH 运行。
+- `packages/ui`：浏览器 React 面板，构建后输出 `dist/client.js`。
 
-- 根目录 `src` / `test` / `dist` / `cordis.patch.yml` / `locale`：插件 Host 入口与测试、构建产物、补丁清单、语言文件。
-- `packages/core`（`@dsh-config-sync/core`）：路径校验与根映射、白名单扫描、可读目录快照、计划生成与校验、事务 apply、verify、rollback、锁与本地状态。
-- `packages/cli`（`@dsh-config-sync/cli`）：独立命令行入口 `dsh-config-sync`，不依赖 DSH 运行。
-- `packages/ui`（`@dsh-config-sync/ui`）：浏览器侧 React 页面，构建后写入 `dist/client.js`。
+## 构建与测试
 
-插件包的安装由使用方通过 DSH 插件管理完成；仓库提供可直接安装的根目录和安装步骤，不包含自动写入 profile 的脚本。
-
-## 环境要求
-
-- 构建、类型检查与测试：Node 24（本机 DSH 自带 `24.22.3`）、pnpm 11（自带 `11.28.5`）。
-- 核心与插件运行时：Node >= 22。
-- DSH 版本契约：`engines.dsh: ^0.3.0-rc.2`，按当前运行版本 `0.3.0-rc.2` 的 Host/Client 接口编写。
-
-PATH 中没有 `pnpm` 时，可以使用 DSH 自带运行时（路径按本机安装位置调整）：
-
-```powershell
-$nodeDir = '<DSH>\resources\runtime\primary-runtime\dependencies\node\bin'
-$env:PATH = "$nodeDir;$env:PATH"
-node '<DSH>\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.cjs' test
-```
-
-## 构建、类型检查与测试
-
-在仓库根目录执行：
+Node >= 22，DSH `^0.3.0-rc.2`。在仓库根目录执行：
 
 ```sh
 pnpm install
@@ -38,159 +20,89 @@ pnpm typecheck
 pnpm test
 ```
 
-对应脚本：
+`pnpm test` 重新编译 core/CLI、打包 Host/UI，再运行 10 个 `node --test` 文件。PATH 没有 pnpm 时可使用 DSH 自带 Node 运行 `resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.cjs`。测试覆盖与边界见 [测试说明](docs/TESTING.md)。
 
-- `pnpm build`：编译 core 与 CLI，用 esbuild 打包 Host bundle 和 UI client bundle。
-- `pnpm typecheck`：检查 CLI（连同 core 源类型）、DSH Host 包和 UI 包。
-- `pnpm test`：重新编译/打包后运行 9 个 `node --test` 测试文件。
-
-测试结果以命令实际输出为准，覆盖范围见 [测试说明](docs/TESTING.md)。
-
-## CLI 用法
-
-构建后可直接运行：
-
-```sh
-node packages/cli/dist/main.js --help
-```
-
-命令面：
+## CLI
 
 ```text
-node packages/cli/dist/main.js status   [--dsh-home DIR] [--profile NAME] [--repo DIR] [--state-dir DIR] [--roots FILE] [--json]
-node packages/cli/dist/main.js capture  --repo DIR [--machine-id ID] [--snapshot-id ID] [--profile NAME] [--dsh-home DIR] [--roots FILE] [--json]
-node packages/cli/dist/main.js plan     --repo DIR [--profile NAME] [--dsh-home DIR] [--roots FILE] [--state-dir DIR] [--plan-id ID] [--json]
-node packages/cli/dist/main.js apply    --repo DIR --plan PLAN_ID --yes [--profile NAME] [--dsh-home DIR] [--roots FILE] [--state-dir DIR] [--json]
-node packages/cli/dist/main.js verify   --journal JOURNAL_ID [--roots FILE] [--profile NAME] [--dsh-home DIR] [--state-dir DIR] [--json]
-node packages/cli/dist/main.js rollback --journal JOURNAL_ID [--force] [--profile NAME] [--dsh-home DIR] [--state-dir DIR] [--json]
+dsh-config-sync status   [--dsh-home DIR] [--profile NAME] [--repo DIR] [--roots FILE] [--state-dir DIR] [--json]
+dsh-config-sync capture  --repo DIR [--snapshot-id ID] [--machine-id ID] [--profile NAME] [--dsh-home DIR] [--roots FILE] [--state-dir DIR] [--json]
+dsh-config-sync plan     --repo DIR [--plan-id ID] [--overwrite] [--profile NAME] [--dsh-home DIR] [--roots FILE] [--state-dir DIR] [--json]
+dsh-config-sync apply    --repo DIR --plan PLAN_ID --yes [--skip-install] [--profile NAME] [--dsh-home DIR] [--roots FILE] [--state-dir DIR] [--json]
+dsh-config-sync verify   --journal JOURNAL_ID [--roots FILE] [--profile NAME] [--dsh-home DIR] [--state-dir DIR] [--json]
+dsh-config-sync rollback --journal JOURNAL_ID [--force] [--roots FILE] [--profile NAME] [--dsh-home DIR] [--state-dir DIR] [--json]
 ```
 
-默认值：
+默认值：`dshHome = $DSH_HOME || ~/.dsh`，`profile = desktop`，`stateDir = <dshHome>/state/dsh-config-sync`，根为 `dshHome`、`profileRoot`、`agentsHome`。`--roots FILE` 支持 `{ roots: [...] }`、根数组、`{ rootId: path }` 或 `{ rootId: { path, confirmed } }`。
 
-- `dshHome`：`$DSH_HOME` 或 `~/.dsh`。
-- `profile`：`desktop`。
-- `profileRoot`：`<dshHome>/profiles/<profile>`。
-- `agentsHome`：`$DSH_AGENTS_HOME` 或 `~/.agents`。
-- `stateDir`：`<dshHome>/state/dsh-config-sync`（不同步）。
-- 默认根：`dshHome`、`profileRoot`、`agentsHome`，CLI 以已确认根使用。
+- `capture` 扫描后直接写快照；`plan` 保存计划到 `stateDir/plans/<planId>.json`，有冲突/阻塞时返回 `ok:false` 和退出码 `1`。
+- `apply` 必须带 `--yes` 并引用已保存的 `planId`；校验快照、清单、条目哈希/大小与目标当前状态。写入 Profile 依赖或本地插件条目后调用 DSH 自带 Node/pnpm 安装依赖，可用 `--skip-install` 跳过。
+- `verify` / `rollback` 按 journal 校验与回滚；回滚默认拒绝覆盖 apply 后被外部修改的文件，`--force` 才覆盖。省略 `--roots` 时按 journal 记录的根路径校验。
+- 退出码：`0` 成功；`1` 业务/检查失败；`2` 参数或已存计划格式错误；`3` 同步锁冲突；`4` 回滚失败或被拒绝。
+- `--json` 输出 JSON，错误写 stderr。
 
-参数规则：
+## 快照仓库与本地状态
 
-- 支持 `--key value` 和 `--key=value`；`--json`、`--yes`、`--force` 是布尔开关，不接受值。
-- 未知命令、未知参数、缺值、非法参数格式会报错并阻止继续执行。
-
-`--roots FILE` 可覆盖或补充根映射，文件格式可以是：
-
-- `{ "roots": [ { "id": "dshHome", "path": "...", "confirmed": true } ] }`；
-- 上述根映射对象的数组；
-- `{ "rootId": "path" }` 或 `{ "rootId": { "path": "...", "confirmed": true } }` 对象。
-
-未明确提供且无法解析的根不会猜测或折叠。
-
-一次最小流程：
-
-```sh
-node packages/cli/dist/main.js capture --repo <快照仓库目录> --dsh-home <源 DSH_HOME> --machine-id <机器标识> --json
-node packages/cli/dist/main.js plan --repo <快照仓库目录> --dsh-home <目标 DSH_HOME> --roots <根映射.json> --state-dir <状态目录> --json
-node packages/cli/dist/main.js apply --repo <快照仓库目录> --plan <PLAN_ID> --yes --dsh-home <目标 DSH_HOME> --roots <根映射.json> --state-dir <状态目录> --json
-```
-
-行为与退出码：
-
-- 快照仓库是本地目录：`manifest.json` 记录根映射与哈希，`snapshots/<snapshotId>/<rootId>/<relativePath>` 直接按原目录结构保存可读的原始配置文件。当前没有内建 Git 或 WebDAV 远端传输，远端同步由外部工具管理该目录。
-- `plan` 将计划写入 `stateDir/plans/<planId>.json`；`apply` 必须带 `--yes`，并校验计划 ID、快照 ID、清单、条目 hash/size 与当前本地文件状态。存在冲突、阻塞项、删除项或过期本地状态时拒绝写入。
-- journal、备份和本地状态保存在 `stateDir`，不写入快照仓库，也不属于同步范围。
-- 写入 Profile 配置后需要重新加载或重启 DSH 才能读取新配置；`apply` 不检测 DSH 运行状态，也不会自动退出或重启 DSH。
-- 退出码：
-  - `0`：命令成功；
-  - `1`：业务或检查失败（如 `plan` 有冲突/阻塞、`apply`/`verify` 返回 `ok: false`、快照不一致）；
-  - `2`：参数或格式错误、缺少或无法读取已保存计划；
-  - `3`：同步锁冲突（`apply`/`rollback`）；
-  - `4`：回滚失败或回滚被拒绝。
-- `plan` 即使返回 `ok: false` 也会输出完整计划 JSON；脚本应检查 `ok`、`summary`、`warnings`、`blockers` 并同时参考退出码。
-- `--json` 输出 JSON；错误信息写 stderr。
-
-## 本地 bundle 与安装
-
-仓库根目录就是 DSH 本地 bundle：
-
-- 包名：`@dsh-config-sync/dsh-plugin`（根 `package.json`）。
-- 补丁条目：`id: dsh-config-sync`，`cordis.patch.yml` 位于仓库根。
-- 构建产物：
-  - `dist/index.js`：Host bundle，esbuild 内联 core 与 yaml；
-  - `dist/client.js`：Web UI bundle，由 `packages/ui/build.mjs` 生成。
-- 资源：`cordis.patch.yml`、`locale/en.json`、`locale/zh.json`、`docs/DETAIL.md`、`docs/DETAIL.zh.md`、`icon.svg`。
-
-安装步骤（二选一）：
-
-方式一：直接粘贴 GitHub 地址（不需要先克隆或本地构建，仓库已包含 `dist` 产物）：
+快照仓库是本地目录，也可由内建 Git 操作同步到远端：
 
 ```text
-https://github.com/yjwffgsfm/dsh-config-sync
+repo/
+  manifest.json
+  generations/<generation>/<encodeURIComponent(rootId)>/<relativePath>
 ```
 
-也可以使用 `https://github.com/yjwffgsfm/dsh-config-sync.git` 或 pnpm 简写 `github:yjwffgsfm/dsh-config-sync`。
+`manifest.json` 记录清单、`generation`、根 id 与 SHA-256，数据文件按完整一代保存为可读文件。`writeSnapshot()` 先全量校验 blob，再在全新 `generations/<generation>/` 中并发写文件并逐个 `fsync`，对目录 fsync 后最后原子发布指向新代的 `manifest.json`；旧代文件与清单不受写入中断影响。发布后保留当前代与上一代，清理更早代与旧布局目录。旧布局 `snapshots/<id>/`、`blobs/` 兼容读取已移除：读取旧仓库会提示重新 capture，下一次 capture 会发布新代并清理遗留根目录。
 
-方式二：本地目录（改动源码后先在仓库根目录执行 `pnpm install && pnpm build`，重新生成 `dist`；仓库同时提交了已构建的 `dist`，新克隆可直接安装）：
+`stateDir` 默认位于 `<dshHome>/state/dsh-config-sync`，不参与同步：
 
-1. 打开 DSH 的插件管理，选择添加本地插件/插件目录，选中仓库根目录（本机为 `D:\项目\github\dsh-config-sync`）。
-2. 在插件管理中确认出现「配置同步 / Config sync」条目；打开新会话检查侧栏「配置同步」入口与主页面。
-3. 在面板「设置」中填写本机快照仓库目录 `repoPath`（可同时设置 `profileName`、`dshHome`、`stateDir`），保存后先抓取并生成计划，检查计划预览后再执行。
+```text
+state.json                   appliedSnapshotId 与已应用文件基线
+plans/<planId>.json          已保存计划
+journals/<journalId>.json    事务日志
+backups/<journalId>/         被覆盖文件备份、state.before.json
+sync.lock/owner.json         独占锁与持有者
+```
 
-插件行为说明：
+## UI 与插件安装
 
-- Host 路由全部为 `/dsh-config-sync/*` 的 exact 路由，声明 `auth: 'required'`，并额外校验本机同源、`peer.principal.kind === 'owner'` 与连接未中止。
-- 设置保存通过 `configEditor.edit()` 写回插件配置，不直接重写活动 profile 的 `cordis.patch.yml`；保存可能触发插件重新加载。
-- 设置页的 `autoOverwrite` 开关开启后，目标机已有但内容不同的文件按 `update` 计划并先备份，不再作为冲突阻塞；关闭时冲突保留并阻止 apply。
-- 抓取警告保存在快照 `manifest.json` 的 `warnings` 中，并在总览的「最近抓取警告」列表里展示（代码、目标和原因）。
-- UI 包含总览、计划、根映射、历史、设置五个标签：总览可抓取/生成计划，计划页展示摘要与文件级预览，历史页可校验/回滚事务，根映射页只读展示，设置页保存插件路径配置。
-- 自动化测试覆盖核心、CLI、Host 路由模拟和 Client bundle 注册结构；真实 profile 安装、浏览器页面渲染、双机与跨平台实机运行属于安装后的使用方验收范围。
+仓库根目录即 DSH bundle：`package.json` 声明 `dsh.bundle.patch: ./cordis.patch.yml`、`dsh.client.platform: web`、`exports['./client']: ./dist/client.js`。在 DSH 插件管理粘贴 `https://github.com/yjwffgsfm/dsh-config-sync` 或选择本地仓库根目录安装；随后在面板设置中填写快照仓库目录 `repoPath`。
+
+- 面板含「快照」「同步」「历史」「恢复」「设置」五个标签。快照页选择同步范围并抓取；同步页查看 Git 状态并推送/拉取/先拉取再推送/强制推送；历史页列出事务、执行校验与回滚（含强制覆盖勾选确认）；恢复页生成并审阅计划、勾选文件后执行；设置页保存本机路径、自动覆盖与 GitHub 配置。
+- 强制推送需在确认弹窗中再次确认。刷新或重新加载后，插件/数据勾选恢复为当前扫描结果，不保留过期白名单。
+- `/dsh-config-sync/settings` 通过 `configEditor.edit()` 合并保存配置；不会直接改写活动 profile 的 `cordis.patch.yml`。保存后插件可能重新加载。
+- 事务与回滚在面板「历史」页或 CLI/Host 路由 `/journals`、`/verify`、`/rollback` 使用；面板同时展示上次 apply 结果、校验清单与安装结果。
+- `config-and-plugins` 模式下，选中了 `profile` 或 `local-plugins` 的非阻塞条目（包括 `unchanged`）时，apply 后都会运行依赖安装，因此安装失败后可重新生成并执行计划重试。安装失败不影响已写文件的事务结果，错误会单独返回。
 
 ## 同步范围与安全策略
 
-默认策略 `DEFAULT_SYNC_POLICY`：
+默认模式 `config-and-plugins`，支持 `config-only`；`full-migration` 在扫描/计划中标记不支持并阻止 apply。
 
-- 默认模式为 `config-and-plugins`；`full-migration` 在计划阶段产生 `UNSUPPORTED_MODE` 阻塞项。
-- 配置组：`profile`、`prompt`、`skills`、`presets`、`memory`、`plugin-settings`、`plugin-data`、`local-plugins`。
-- 默认来源：
-  - `profile`：`profileRoot` 下 `package.json`、`pnpm-lock.yaml`、`cordis.yml`、`cordis.patch.yml`、`pnpm-workspace.yaml`；
-  - `prompt`：`dshHome/AGENTS.md`、`dshHome/prompt-inject.md`、`agentsHome/AGENTS.md`；
-  - `skills`：`dshHome/skills/**`、`agentsHome/skills/**`；
-  - `presets`：`dshHome/.agent-presets/**`；
-  - `memory`：`dshHome/soul-md/**`；
-  - `plugin-settings`：`.dsh-market/state.json`、`storages/mcp_connector.json`、`dsh-windows-mcp.versions.json`、`dsh-startup.json`（boot-suite 的开机画面/声音等设置）等显式白名单；
-- `plugin-data`：自动扫描 `dshHome` 一级插件数据目录，并自动收录 `dshHome` 顶层与 `storages/` 下的散配置文件（`.json`/`.jsonc`/`.yaml`/`.yml`/`.toml`/`.ini`/`.conf`/`.cfg`/`.xml`/`.properties`），新增插件无需改白名单；排除 `profiles`、`sessions`、`attachments`、`backups`、`dsh-market`、`cache`、`logs` 等运行时目录，隐藏文件、日志与凭据命名仍按黑名单跳过；
-  - `local-plugins`：读取 Profile `package.json` 中 `link:` 依赖，把对应源码目录收进快照的 `local-plugin-sources/<依赖名>`，并把依赖值改写成可移植的 `link:../../local-plugin-sources/<依赖名>`。
-- 默认不处理会话、附件、工作区文件和工作区登记表 `storages/workspace.json`；SQLite/数据库、可执行文件、缓存和凭据命名的文件按 denylist 跳过。
-- 路径与内容保护：
-  - 相对路径统一为 POSIX 风格，拒绝绝对路径、盘符、UNC、`.`/`..`、空段、非法跨平台字符、Windows 保留设备名和末尾点/空格；
-  - 根未映射、未确认或解析失败时产生告警/阻塞，不折叠为其他根下的同名路径；
-  - 跳过 symlink，并在预检、写入、校验、回滚时检查目标父目录的 realpath 不会逃出映射根；
-  - 默认不设单文件大小上限；需要时可在策略里配置 `maxFileBytes`；
-  - 路径黑名单覆盖 `.git`、`node_modules`、`sessions`、`attachments`、`local-plugins`、`workspaces`、`cache`、`logs`、`electron`、`browser-profile(s)` 等目录段，以及 `.env*`、`.credentials.yaml`、`.npmrc`/`.pypirc`/`.netrc`、`*credentials*.json`、token/secret/password 配置文件、`relay*.json`、`workspace(-registry).json`、SSH 私钥名、`*.db`/`*.sqlite*`、`*.pem`/`*.key`/`*.pfx`/`*.p12`；
-  - 迁移模式关闭内容级凭据启发式扫描以保留插件配置；路径级脱敏黑名单仍然生效（`.env*`、`.credentials.yaml`、`*credentials*.json`、`*.db` 等仍跳过）。
+- 来源：Profile 的 `package.json`、`pnpm-lock.yaml`、`cordis.yml`、`cordis.patch.yml`、`pnpm-workspace.yaml`；`dshHome`/`agentsHome` 的 `AGENTS.md`、`dshHome/prompt-inject.md`；`skills/**`、`.agent-presets/**`、`soul-md/**`；显式 plugin-settings 文件；`dshHome` 一级插件数据目录和 `dshHome`/`storages/` 下常见配置文件；Profile 的 `link:` 本地插件源码。
+- 本地插件：`link:` 目标必须是真实目录且其 `package.json.name` 与依赖名一致；快照内保存为 `local-plugin-sources/<name>`，依赖改写成 `link:../../local-plugin-sources/<name>`。
+- 跳过：`.git`、`node_modules`、`sessions`、`attachments`、`local-plugins`、`workspaces`、`cache`、`logs`、`.ssh`、`.aws`、`.gnupg`、`.kube`、`.docker`、`.azure`、`.config`、`secrets`、`credentials` 等目录段；`.env*`、凭据配置文件、私钥/证书、数据库文件等。符号链接不跟随。
+- 相对路径拒绝绝对路径、盘符、UNC、`.`/`..`、空段、非法字符、Windows 保留名和末尾点/空格；根未映射/未确认时阻塞。
+- 扫描、apply、verify、rollback 校验父目录 realpath 不逃出根；apply 的文件读取/临时写入/rename 前后、rollback 的写入/删除前后均重新校验，apply 还核对临时文件与落位目标的 dev/ino，placement 不一致会触发回滚。POSIX 平台读取使用 `O_NOFOLLOW`；Windows 等不提供该标志的平台保持 lstat + fstat/落位复核。Node 无跨平台 `openat` 目录句柄，若其他本机进程在最后一次检查与系统调用之间精确替换父目录，仍存在操作系统级微窗口（已收窄并在事后复核）；锁只协调插件实例。
+- 内容级凭据启发式扫描默认关闭（迁移需要保留插件配置）；可通过 `scanContentForSecrets` 开启，覆盖 JSON/JSONC/YAML/TOML/INI/conf/CFG/XML/properties 中的常见敏感键与长字面量，路径级凭据黑名单始终生效。
+- Host 路由全部为 `/dsh-config-sync/*` exact 路由并声明 `auth:'required'`，额外校验 owner peer、连接未中止、`Origin`/`Sec-Fetch-Site` 同源。capture 与 Git 写操作使用与 apply/rollback 相同的目录锁。
+- Git 仅接受 `owner/repo`、HTTPS/SSH/file/git@ 地址，HTTPS 地址拒绝内嵌账号密码；`repoPath` 不能位于另一个 Git 工作树内；SSH 密钥路径经 shell 单引号转义；`.gitattributes` 与 `.git/info/attributes` 写入 `* -text`，提交/拉取时禁用换行转换。
+- journal 读取校验字段类型；rollback 拒绝越出记录根目录的 `targetPath`、`tempFile` 与 `createdDirs`、越出 journal 备份目录的 `backupFile`/`previousStateFile`，带 `--roots` 时还要求根与配置一致。
 
-清单与事务不变量：
+## 事务与性能要点
 
-- 清单只保存 `rootId + relativePath`，不保存本机绝对路径。
-- 计划先于执行；无明确 `--yes`（CLI）或确认按钮操作（UI）不执行 apply。
-- apply 使用独占锁、journal、备份、同目录临时文件 + `fsync` + `rename`，完成后校验 hash 与 JSON/YAML 语法，再写本地状态并提交 journal；任一步失败按 journal 回滚。
-- 回滚默认拒绝覆盖 apply 之后被外部修改的目标，`--force` 才会覆盖；回滚过程可重试且不会删除清单之外的未受管文件。
-- 不生成删除计划；清单中消失但本机仍受管的文件只产生 `ORPHANED_MANAGED_FILE` 警告。
-- `config-and-plugins` 模式成功写入 Profile 依赖/本地插件后，Host 与 CLI 会调用 DSH 自带运行时执行 `pnpm install --no-frozen-lockfile`；结果记录在 apply 返回的 `install` 字段。
+- `scanConfig`、`planApply`、`verifyPlanFiles`、`verifyJournalFiles`、`writeSnapshot`、apply 的预检与临时文件准备、rollback 预检均使用有界并发（`IO_CONCURRENCY`）。
+- 路径安全检查按根和父目录缓存 realpath；`rootPath` 解析与根列表查找不再线性重复。
+- apply 先在并发预检中读取并校验所有 blob，再创建目录、备份、写临时文件并 `fsync`，随后只写一次 committing journal、顺序 rename、统一 verify、写状态、写一次 committed journal。失败时按 journal 逆序回滚并恢复上一份状态。
+- `writeSnapshot` 在新代目录中逐个 `fsync` 数据文件，清单最后原子发布；崩溃发生在发布前时旧清单仍指向完整旧代，新代残留由下一次 capture 清理；数据文件读取时仍做 SHA-256 校验。
+- apply/rollback 完成后自动清理历史：保留最近 50 条已结束事务，删除更早 journal 及其备份目录，并清理无对应 journal 的孤儿备份；未结束/损坏 journal 不自动删除。
+- 当前基准（本机 802 个小文件）：扫描、规划、写快照、apply 全流程约从 4.8 秒降到 0.85 秒（约 5.6 倍；加入逐文件 fsync、整代发布与 TOCTOU 复核后比上一轮略慢）；4000 条 journal 的历史列表从约 0.94～1.0 秒降到约 8 毫秒（约 117～128 倍），因为不再全量串行读取后截断。磁盘小文件 IO、fsync 与 Git 子进程是整体流程的主要下限。
 
 ## 已知限制
 
-- 不包含会话、附件、工作区文件/登记表、数据库和可执行运行时；插件依赖安装需要可访问 npm/registry 或 git 依赖来源。
-- 没有内建 Git/WebDAV/云同步传输，也没有远端历史合并；快照仓库由外部管理。
-- 没有 DSH 运行态检测、自动退出、重启或热加载控制；写入 profile 配置并安装插件后由使用方重新加载/重启。
-- 没有删除计划、逐文件冲突合并或自动覆盖策略；冲突需要人工处理后重新生成计划。
-- UI 不包含完整健康检查页、快照时间线 diff、根映射编辑和插件设置来源管理。
-- 根映射解析、凭据正则、锁陈旧接管属于尽力保护：父目录 realpath 检查与 rename 之间存在 TOCTOU 窗口；锁只协调同一插件实例，不控制其他进程改写目标文件。
-- 自动化测试不在真实 profile 安装插件，不启动浏览器验证 React 渲染，不覆盖双机同步、macOS/Linux 实机运行；创建 symlink 受限的环境会跳过对应用例。
-- 同步结果依赖 DSH 自身对 YAML/配置格式和 Profile 版本的兼容；跨 DSH 大版本迁移不在支持范围。
+- 不同步会话、附件、工作区文件/登记表、数据库、可执行运行时；不生成删除计划；`full-migration` 不支持。
+- 快照仓库按整代目录切换，但目录 fsync 在部分平台/文件系统上为尽力而为（错误被吞掉）；在完全不支持目录同步的介质上仍有电源故障风险。
+- 历史清理保留上限为 50 条已结束事务；活跃/损坏 journal 及其备份不自动删除。
+- 面板历史页展示最近 30 条 journal（`/journals` 上限）；更早保留记录通过 CLI/API 获取。
+- 不包含 WebDAV/云同步；Git 同步依赖本机 `git` 与可访问远端。
+- 验收时使用 Edge 无头真实浏览器完成渲染/交互检查，并在本机真实 profile 核对了 junction、bundle 条目与 fiber active；`pnpm test` 本身不启动浏览器，不覆盖双机与 macOS/Linux 实机。
 
-## 文档
-
-- [架构说明](docs/ARCHITECTURE.md)：模块划分、数据流、事务不变量、Host/Client 集成契约。
-- [测试说明](docs/TESTING.md)：测试命令、覆盖内容、环境依赖与边界。
+更多实现细节见 [架构说明](docs/ARCHITECTURE.md)。

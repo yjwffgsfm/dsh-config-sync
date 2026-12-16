@@ -21,6 +21,7 @@ test('normalizeGitRemoteUrl accepts owner/repo and git URLs', () => {
   assert.equal(normalizeGitRemoteUrl('https://github.com/owner/repo.git'), 'https://github.com/owner/repo.git')
   assert.equal(normalizeGitRemoteUrl('git@github.com:owner/repo.git'), 'git@github.com:owner/repo.git')
   assert.throws(() => normalizeGitRemoteUrl('not a url'), /Git remote must be/)
+  assert.throws(() => normalizeGitRemoteUrl('https://user:secret@github.com/owner/repo.git'), /embedded credentials/)
 })
 
 test('sanitizeSshKeyPath removes invisible direction characters and quotes', () => {
@@ -155,6 +156,25 @@ test('forcePush overwrites the remote snapshot tree', async () => {
     await pullSnapshotFromGit({ repoPath: repoC, remoteUrl, branch: 'main' })
     const manifest = JSON.parse(await readFile(join(repoC, 'manifest.json'), 'utf8'))
     assert.equal(manifest.snapshot, 'forced-local')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('git sync refuses a repoPath nested inside another work tree', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-git-nested-'))
+  try {
+    const parent = join(base, 'parent')
+    const nested = join(parent, 'nested')
+    const bare = join(base, 'remote.git')
+    await mkdir(nested, { recursive: true })
+    execFileSync('git', ['init', parent], { stdio: 'ignore' })
+    execFileSync('git', ['init', '--bare', bare], { stdio: 'ignore' })
+    await writeFile(join(nested, 'manifest.json'), '{}\n', 'utf8')
+    await assert.rejects(
+      () => pushSnapshotToGit({ repoPath: nested, remoteUrl: pathToFileURL(bare).href, branch: 'main' }),
+      /inside another Git repository/,
+    )
   } finally {
     await rm(base, { recursive: true, force: true })
   }

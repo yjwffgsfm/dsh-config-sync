@@ -41,12 +41,13 @@ export {
 } from './repo.ts'
 export {
   listJournalSummaries,
+  pruneHistory,
   readLocalState,
   readStoredPlan,
   writeStoredPlan,
   type JournalSummary,
 } from './state.ts'
-export { lockDirPath } from './lock.ts'
+export { LockError, acquireLock, lockDirPath, type LockHandle, type LockOptions, type LockOwner } from './lock.ts'
 export {
   getGitSyncStatus,
   GitConflictError,

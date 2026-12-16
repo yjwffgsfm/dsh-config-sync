@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { mapLimit } from '../src/async.ts'
 import { createFileEntry, createManifest } from '../src/manifest.ts'
 import { planApply, selectPlan } from '../src/planner.ts'
 import type { LocalFileProbe, LocalSyncState, RootMapping, SyncManifest } from '../src/types.ts'
@@ -223,4 +224,15 @@ test('planApply turns probe failures into blockers', async () => {
   })
   assert.equal(plan.summary.blocked, 1)
   assert.equal(plan.blockers[0]?.code, 'LOCAL_PROBE_FAILED')
+})
+
+test('mapLimit waits for in-flight work before rejecting', async () => {
+  let finished = 0
+  await assert.rejects(() => mapLimit([10, 40, 5], 3, async (delay, index) => {
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    finished += 1
+    if (index === 2) throw new Error('boom')
+    return index
+  }), /boom/)
+  assert.equal(finished, 3)
 })

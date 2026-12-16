@@ -2,8 +2,6 @@
 
 ## 命令
 
-在仓库根目录执行：
-
 ```sh
 pnpm install
 pnpm build
@@ -11,41 +9,39 @@ pnpm typecheck
 pnpm test
 ```
 
-- `pnpm test` 会先编译 core/cli，再打包 Host bundle 与 UI bundle，随后运行 9 个 `node --test` 测试文件。
-- 测试结果以命令实际输出为准；测试会使用临时目录夹具，不修改用户 DSH profile。
-- 使用 DSH 自带运行时且 `pnpm` 不在 PATH 时，可把 DSH 的 `resources/runtime/primary-runtime/dependencies/node/bin` 加入 PATH，再用其 `pnpm/bin/pnpm.cjs` 执行命令。
+- `pnpm test` 先编译 core/CLI，打包 Host 与 UI bundle，再运行 10 个 `node --test` 文件。
+- 测试只使用临时目录夹具，不修改用户真实 DSH profile。
+- PATH 没有 pnpm 时，将 DSH 的 `resources/runtime/primary-runtime/dependencies/node/bin` 加入 PATH，并用其 `pnpm/bin/pnpm.cjs` 执行。
 
-## 测试文件与覆盖内容
+## 覆盖内容
 
-| 测试文件 | 覆盖内容 |
+| 测试文件 | 覆盖 |
 |---|---|
-| `packages/core/test/path-mapper.test.ts` | 相对路径规范化；绝对路径/盘符/UNC/`..`/非法字符/保留名拒绝；带空格与非 ASCII 根；未映射/未确认根；根外路径不折叠 |
-| `packages/core/test/manifest.test.ts` | `FileEntry` 身份；确定性排序与 `rootsUsed`；清单序列化/解析往返；重复目标拒绝；字段校验 |
-| `packages/core/test/planner.test.ts` | create/update/unchanged/conflict/blocked 分类；未受管本地文件冲突；非 `config-only` 阻塞；探针错误阻塞；孤儿受管文件告警 |
-| `packages/core/test/scan.test.ts` | 白名单抓取与 denylist/忽略目录；optional 来源映射失败告警；父目录 symlink 逃逸拒绝；疑似凭据与凭据文件跳过；单文件 symlink 跳过 |
-| `packages/core/test/apply.test.ts` | 写入与 verify/rollback；写入后校验失败自动回滚；计划过期、篡改与被改摘要拒绝；并发锁与存活锁保护；外部修改后 rollback 默认拒绝/force 覆盖；回滚重试与崩溃恢复；symlink 父目录逃逸拒绝；journal 记录完整性校验 |
-| `packages/cli/test/cli.test.ts` | 端到端 capture → plan → 拒绝无 `--yes` 的 apply → apply → status → verify → rollback；非法参数退出码；有冲突的 plan 非零退出 |
-| `test/host.test.ts` | Host 路由注册；Origin/owner Peer 鉴权；原型链方法 405；400/413 参数错误；`configEditor` 保存与缺失/拒绝；`~` 路径展开与空白环境变量；`profileName` 越界；capture/plan 冲突阻断；bundle manifest 与资源声明；独立复制 `dist/index.js` 加载 |
-| `packages/ui/test/logic.test.ts` | LocaleSnapshot 字段读取（含 `active`）；中文/英文标签映射；计划阻塞判定（envelope 失败、blockers、conflict、blocked、delete） |
-| `packages/ui/test/client.test.ts` | Client bundle 以插件包名注册，暴露 `inject: ['slots']` 与 `apply`，仅 `require('react')`，成对注册 `main` 与 `sidebar.panellist` 并同时清理 |
+| `packages/core/test/path-mapper.test.ts` | 相对路径规范化与拒绝规则；多根/非 ASCII/空格根；未映射与未确认根 |
+| `packages/core/test/manifest.test.ts` | FileEntry 身份；确定性排序与 rootsUsed；序列化往返；重复目标与畸形字段 |
+| `packages/core/test/planner.test.ts` | create/update/unchanged/conflict/blocked；overwrite；selectPlan 子集；探测失败阻塞 |
+| `packages/core/test/scan.test.ts` | 白名单与 denylist；插件数据/设置/本地插件；link 包名不匹配拒绝；根映射与 symlink 逃逸；凭据跳过；文件大小限制 |
+| `packages/core/test/apply.test.ts` | apply → verify → rollback；校验失败自动回滚；过期/篡改计划拒绝；锁与死锁恢复；外部修改后回滚拒绝与 force；崩溃恢复与重试；journal 越界路径与根不匹配拒绝；symlink 逃逸拒绝；版本化快照与旧布局拒绝；历史/备份自动清理 |
+| `packages/core/test/git-sync.test.ts` | 本地 bare 远端 push/pull；保留 CRLF 字节；分叉历史先拉再推；force push；嵌套仓库拒绝；HTTPS 内嵌凭据拒绝 |
+| `packages/cli/test/cli.test.ts` | capture → plan → 无 --yes 拒绝 → 锁冲突 → apply → status → verify → rollback；非法参数退出码；冲突计划非零退出 |
+| `test/host.test.ts` | 14 条路由注册；Origin/owner Peer；方法 405；400/413 参数错误；configEditor 保存与错误；路径展开；capture/plan 冲突阻断；依赖安装；bundle manifest |
+| `packages/ui/test/logic.test.ts` | LocaleSnapshot active；中英文标签；问题消息本地化；计划阻塞判定 |
+| `packages/ui/test/client.test.ts` | bundle 以包名注册；仅 require react；slots 注册/清理；侧栏标签函数 |
 
-环境注意：创建 symlink 需要平台权限；`scan.test.ts` 中依赖创建文件 symlink 的用例在不具备权限的主机上会标记为 skipped，其他目录/父路径逃逸与普通文件保护用例仍可运行。
+## 自动化边界
 
-## 自动化测试覆盖边界
+覆盖核心纯函数、临时目录事务集成、CLI 子进程、Host 路由模拟与 UI bundle 注册。以下需安装后实机验收：真实 DSH profile 中重载新 Host bundle 后的完整联调、双机根映射与冲突处理、macOS/Linux 实机 rename/权限/symlink、真实 GitHub 远端鉴权、高并发外部进程改写。真实浏览器渲染交互与真实 profile 的当前安装/激活状态见下节验收记录。
 
-自动化测试覆盖核心纯函数、临时目录事务集成、CLI 子进程、Host 路由/鉴权模拟与 Client bundle 注册结构，不代替以下实机验收：
+已知边界：Node 无跨平台 `openat` 目录句柄，POSIX 使用 `O_NOFOLLOW`、apply 使用不缓存 realpath 与临时/落位 inode 复核，最后一次检查与系统调用之间的操作系统级微窗口仍需原生扩展才能彻底关闭；目录 fsync 在部分平台/文件系统尽力而为；历史清理保留最近 50 条已结束事务且不自动删除活跃/损坏记录；Git/WebDAV 之外的云同步、删除计划、会话/工作区/数据库同步不在当前范围。
 
-- 在具体用户 DSH profile 中通过插件管理安装 bundle、插件条目激活、详情页与图标渲染。
-- 真实浏览器中打开「配置同步」页面、React 渲染、明暗主题、键盘焦点与真实 Cookie/鉴权请求。
-- 两台机器之间的快照目录传递、真实根映射、冲突处理与凭据跳过。
-- macOS / Linux 实机上的锁、rename、权限与 symlink 行为；跨平台纯函数测试不等同于实机测试。
-- Git/WebDAV 远端传输、删除计划、会话/工作区/本地源码插件同步；这些功能不在当前产品范围内。
-- 高文件数/大配置性能、锁定后外部程序并发修改、Profile 热加载/重载与卸载流程。
+## 真实浏览器与真实 Profile 验收
+
+- Edge 无头渲染验收：用真实 React 18 UMD 加载构建后的 `dist/client.js`，模拟 `/dsh-config-sync/*` 响应，校验五标签初始渲染、历史列表、校验报告、回滚确认/取消、计划预览冲突禁用、强制推送确认、设置表单值，并收集页面异常与 console error（全部通过，产生 `dsh-ui-browser.png` 截图）。
+- 真实 profile 验收：`desktop` profile 的 `node_modules/@dsh-config-sync/dsh-plugin` junction 指向仓库根目录；`cordis.patch.yml` 中 `dsh-config-sync` 条目 `disabled: false`；运行中 DSH 插件列表显示 `include:dsh-config-sync` 为 `enabled: true, fiberPhase: active`。Host 在运行中进程里的新 bundle 需要下次插件重载或重启 DSH 后加载。
 
 ## 常见问题
 
-- 如果 pnpm 提示 `[ERR_PNPM_IGNORED_BUILDS] Ignored build scripts: esbuild`，运行 `pnpm approve-builds` 允许 esbuild 后重新安装/构建；esbuild 产物必须实际可用才能执行构建与测试。
-- 若根映射文件中的自定义根未标记 `confirmed: true`，相关文件会进入 `blocked`；应修正根映射，不要通过折叠到其他根或改写默认路径绕过。
-- `plan` 在有 blockers/conflicts 时返回 `ok: false` 和退出码 `1`；脚本应同时检查 JSON 的 `ok`、`summary`、`warnings`、`blockers` 与退出码。
-- `apply` 需要 `--yes` 并引用已保存的 `planId`；额外返回 `errorCode: 'LOCKED'` 时 CLI 退出码为 `3`，`errorCode: 'ROLLBACK_FAILED'` 时为 `4`。
-- 回滚默认拒绝覆盖 apply 后被外部修改的文件；确认风险后再使用 `--force`。
+- 若 pnpm 提示忽略 esbuild 构建脚本，执行 `pnpm approve-builds` 允许 esbuild 后重装再构建。
+- `plan` 有 blockers/conflicts 时仍保存计划并返回 `ok:false`、退出码 `1`。
+- CLI 退出码：参数/计划格式 2，锁冲突 3，回滚失败 4。
+- 回滚默认拒绝覆盖外部修改；确认风险后再用 `--force`。

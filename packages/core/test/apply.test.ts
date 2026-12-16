@@ -8,9 +8,9 @@ import { createFsProbe, pathExists, sha256 } from '../src/hash.ts'
 import { acquireLock, lockDirPath, lockOwnerPath } from '../src/lock.ts'
 import { createFileEntry, createManifest, serializeManifest } from '../src/manifest.ts'
 import { planApply, validateSyncPlan } from '../src/planner.ts'
-import { readSnapshot, writeSnapshot } from '../src/repo.ts'
+import { readRepoManifest, readSnapshot, writeSnapshot } from '../src/repo.ts'
 import { rollbackJournal } from '../src/rollback.ts'
-import { readJournal, readLocalState, stateFilePath, writeJournal } from '../src/state.ts'
+import { listJournalSummaries, pruneHistory, readJournal, readLocalState, stateFilePath, writeJournal } from '../src/state.ts'
 import { preflightPlan, verifyJournalFiles, verifyPlanFiles } from '../src/verify.ts'
 import type { RootMapping, SyncManifest } from '../src/types.ts'
 
@@ -159,6 +159,30 @@ test('applyPlan writes files, verifies them and rollback restores the previous s
   }
 })
 
+test('pruneHistory keeps the newest terminal journals and removes obsolete backups', async () => {
+  const f = await fixture()
+  try {
+    const ids: string[] = []
+    for (let index = 0; index < 3; index += 1) {
+      const execution = await planAndApply(f, `snap-prune-${index}`, [
+        { relativePath: `file-${index}.txt`, content: `value-${index}\n` },
+      ])
+      const result = await execution.applied
+      assert.equal(result.ok, true, result.error)
+      ids.push(result.journalId)
+    }
+    const removed = await pruneHistory(f.stateDir, 1)
+    assert.deepEqual(removed.sort(), ids.slice(0, 2).sort())
+    const summaries = await listJournalSummaries(f.stateDir, 10)
+    assert.equal(summaries.length, 1)
+    assert.equal(summaries[0]?.journalId, ids[2])
+    assert.equal(await pathExists(join(f.stateDir, 'backups', ids[0]!)), false)
+    assert.equal(await pathExists(join(f.stateDir, 'backups', ids[2]!)), true)
+  } finally {
+    await rm(f.base, { recursive: true, force: true })
+  }
+})
+
 test('applyPlan rolls back written files and state when post-write verification fails', async () => {
   const f = await fixture()
   try {
@@ -180,15 +204,18 @@ test('applyPlan rolls back written files and state when post-write verification 
   }
 })
 
-test('writeSnapshot stores readable files and readSnapshot still reads legacy blobs', async () => {
+test('writeSnapshot publishes a versioned generation and rejects legacy layouts', async () => {
   const f = await fixture()
   try {
     const readable = makeSnapshot('snap-readable', [
       { relativePath: 'dir/a.json', content: '{"ok":true}\n' },
     ])
     await writeSnapshot(f.repoDir, readable.manifest, readable.blobs)
-    const readablePath = join(f.repoDir, 'root', 'dir', 'a.json')
+    const published = await readRepoManifest(f.repoDir)
+    assert.ok(published.generation)
+    const readablePath = join(f.repoDir, 'generations', published.generation!, 'root', 'dir', 'a.json')
     assert.equal(await readFile(readablePath, 'utf8'), '{"ok":true}\n')
+    assert.equal(await pathExists(join(f.repoDir, 'root')), false)
 
     const loaded = await readSnapshot(f.repoDir)
     const hash = [...readable.blobs.keys()][0]!
@@ -198,14 +225,14 @@ test('writeSnapshot stores readable files and readSnapshot still reads legacy bl
     const legacy = makeSnapshot('snap-legacy', [
       { relativePath: 'legacy.txt', content: 'legacy\n' },
     ])
-    await mkdir(join(legacyDir, 'blobs'), { recursive: true })
-    for (const [legacyHash, bytes] of legacy.blobs) {
-      await writeFile(join(legacyDir, 'blobs', legacyHash), bytes)
-    }
+    await mkdir(join(legacyDir, 'root'), { recursive: true })
+    await writeFile(join(legacyDir, 'root', 'legacy.txt'), 'legacy\n', 'utf8')
     await writeFile(join(legacyDir, 'manifest.json'), serializeManifest(legacy.manifest), 'utf8')
-    const legacyRead = await readSnapshot(legacyDir)
-    const legacyHash = [...legacy.blobs.keys()][0]!
-    assert.equal(Buffer.from(await legacyRead.blobs.read(legacyHash)).toString('utf8'), 'legacy\n')
+    await assert.rejects(() => readSnapshot(legacyDir), /layout is outdated/)
+    await writeSnapshot(legacyDir, readable.manifest, readable.blobs)
+    const migrated = await readSnapshot(legacyDir)
+    assert.ok(migrated.manifest.generation)
+    assert.equal(await pathExists(join(legacyDir, 'root')), false)
   } finally {
     await rm(f.base, { recursive: true, force: true })
   }
@@ -531,6 +558,35 @@ test('verifyJournalFiles rejects a committed journal with an uncommitted record'
     const report = await verifyJournalFiles(f.stateDir, result.journalId, f.roots)
     assert.equal(report.ok, false)
     assert.ok(report.checks.some((item) => item.code === 'RECORD_NOT_COMMITTED' && !item.ok))
+  } finally {
+    await rm(f.base, { recursive: true, force: true })
+  }
+})
+
+test('rollback rejects journal paths that escape their recorded roots', async () => {
+  const f = await fixture()
+  try {
+    const execution = await planAndApply(f, 'snap-journal-escape', [{ relativePath: 'a.txt', content: 'v1\n' }])
+    const result = await execution.applied
+    assert.equal(result.ok, true, result.error)
+    const journal = await readJournal(f.stateDir, result.journalId)
+    const victim = join(f.base, 'victim.txt')
+    await writeFile(victim, 'keep\n', 'utf8')
+    journal.records[0]!.tempFile = victim
+    await writeJournal(f.stateDir, journal)
+    const refused = await rollbackJournal(f.stateDir, result.journalId)
+    assert.equal(refused.ok, false)
+    assert.match(refused.error ?? '', /JOURNAL_MALFORMED/)
+    assert.equal(await readFile(victim, 'utf8'), 'keep\n')
+
+    const journal2 = await readJournal(f.stateDir, result.journalId)
+    journal2.records[0]!.tempFile = null
+    await writeJournal(f.stateDir, journal2)
+    const wrongRoots = await rollbackJournal(f.stateDir, result.journalId, {
+      roots: [{ id: 'root', path: join(f.base, 'other-root'), confirmed: true }],
+    })
+    assert.equal(wrongRoots.ok, false)
+    assert.match(wrongRoots.error ?? '', /JOURNAL_ROOT_MISMATCH/)
   } finally {
     await rm(f.base, { recursive: true, force: true })
   }

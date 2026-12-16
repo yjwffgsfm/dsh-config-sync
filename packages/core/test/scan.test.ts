@@ -273,6 +273,31 @@ test('scanConfig captures plugin data, plugin settings and linked local plugins'
   }
 })
 
+test('scanConfig rejects linked directories that are not the declared plugin package', async () => {
+  const f = await fixture()
+  try {
+    const fakePlugin = join(f.base, 'not-the-plugin')
+    await put(fakePlugin, 'package.json', '{"name":"some-other-package","version":"1.0.0"}\n')
+    await put(fakePlugin, 'private.txt', 'must not be captured\n')
+    await writeFile(join(f.profileRoot, 'package.json'), JSON.stringify({
+      name: 'profile',
+      dependencies: { 'expected-plugin': `link:${fakePlugin.replace(/\\/g, '/')}` },
+    }, null, 2), 'utf8')
+    const result = await scanConfig({
+      roots: f.roots,
+      policy: DEFAULT_SYNC_POLICY,
+      engineVersion: '0.1.0',
+      sourceMachineId: 'machine-a',
+      snapshotId: 'snap-bad-link',
+    })
+    assert.ok(result.warnings.some((warning) => warning.code === 'LINKED_PLUGIN_INVALID'))
+    const files = collectManifestFiles(result.manifest)
+    assert.ok(files.every((file) => !file.relativePath.startsWith('local-plugin-sources/')))
+  } finally {
+    await rm(f.base, { recursive: true, force: true })
+  }
+})
+
 test('scanConfig applies maxFileBytes only when explicitly configured', async () => {
   const f = await fixture()
   try {
