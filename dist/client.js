@@ -1138,7 +1138,7 @@ function ConfigSyncPage(props) {
   );
   const planView = h(
     "div",
-    { style: { display: "flex", flexDirection: "column", gap: "16px" } },
+    { style: { display: "flex", flexDirection: "column", gap: "16px", flex: 1, minHeight: 0 } },
     h(
       "div",
       { style: S.card },
@@ -1179,7 +1179,7 @@ function ConfigSyncPage(props) {
     ),
     plan !== void 0 ? h(
       "div",
-      { style: S.card },
+      { style: { ...S.card, flex: 1, minHeight: 0 } },
       h(
         "div",
         { style: S.row },
@@ -1198,7 +1198,7 @@ function ConfigSyncPage(props) {
       ),
       plan.entries.length === 0 ? h("p", { style: S.hint }, t("\u8FD9\u4E2A\u8BA1\u5212\u6CA1\u6709\u6587\u4EF6\u6761\u76EE\u3002", "This plan has no file entries.")) : h(
         "div",
-        { style: { maxHeight: "60vh", overflow: "auto" } },
+        { style: { flex: 1, minHeight: 0, overflow: "auto" } },
         h(
           "table",
           { style: S.table },

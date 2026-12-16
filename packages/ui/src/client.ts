@@ -1189,7 +1189,7 @@ function ConfigSyncPage(props: { ctx: any }): any {
     ) : null,
   )
 
-  const planView = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px' } },
+  const planView = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '16px', flex: 1, minHeight: 0 } },
     h('div', { style: S.card },
       h('div', { style: S.row },
         h('h2', { style: { ...S.cardTitle, flex: 1 } }, t('计划预览', 'Plan preview')),
@@ -1220,7 +1220,7 @@ function ConfigSyncPage(props: { ctx: any }): any {
           ),
         ),
     ),
-    plan !== undefined ? h('div', { style: S.card },
+    plan !== undefined ? h('div', { style: { ...S.card, flex: 1, minHeight: 0 } },
       h('div', { style: S.row },
         h('h2', { style: { ...S.cardTitle, flex: 1 } }, t('要恢复的内容', 'Items to restore')),
         h('label', { style: S.hint },
@@ -1235,7 +1235,7 @@ function ConfigSyncPage(props: { ctx: any }): any {
       ),
       plan.entries.length === 0
         ? h('p', { style: S.hint }, t('这个计划没有文件条目。', 'This plan has no file entries.'))
-        : h('div', { style: { maxHeight: '60vh', overflow: 'auto' } },
+        : h('div', { style: { flex: 1, minHeight: 0, overflow: 'auto' } },
           h('table', { style: S.table },
             h('thead', null, h('tr', null,
               h('th', { scope: 'col', style: S.th }, t('选择', 'Select')),
