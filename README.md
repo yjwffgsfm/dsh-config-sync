@@ -121,12 +121,21 @@ node packages/cli/dist/main.js apply --repo <快照仓库目录> --plan <PLAN_ID
   - `packages/dsh-plugin/dist/client.js`：Web UI bundle，由 `packages/ui/build.mjs` 生成。
 - 资源：`cordis.patch.yml`、`locale/en.json`、`locale/zh.json`、`docs/DETAIL.md`、`docs/DETAIL.zh.md`、`icon.svg`。
 
-安装步骤：
+安装步骤（二选一）：
 
-1. 在仓库根目录执行 `pnpm build`，确认上述两个 `dist` 产物存在。
-2. 打开 DSH 的插件管理，选择添加本地插件/插件目录，选中绝对目录 `packages/dsh-plugin`（本机为 `D:\项目\github\dsh-config-sync\packages\dsh-plugin`）。
-3. 在插件管理中确认出现「配置同步 / Config sync」条目；打开新会话检查侧栏「配置同步」入口与主页面。
-4. 在面板「设置」中填写本机快照仓库目录 `repoPath`（可同时设置 `profileName`、`dshHome`、`stateDir`），保存后先抓取并生成计划，检查计划预览后再执行。
+方式一：本地目录（改动源码后先在仓库根目录执行 `pnpm install && pnpm build`，重新生成 `dist`；仓库同时提交了已构建的 `dist`，新克隆可直接安装）：
+
+1. 打开 DSH 的插件管理，选择添加本地插件/插件目录，选中绝对目录 `packages/dsh-plugin`（本机为 `D:\项目\github\dsh-config-sync\packages\dsh-plugin`）。
+2. 在插件管理中确认出现「配置同步 / Config sync」条目；打开新会话检查侧栏「配置同步」入口与主页面。
+3. 在面板「设置」中填写本机快照仓库目录 `repoPath`（可同时设置 `profileName`、`dshHome`、`stateDir`），保存后先抓取并生成计划，检查计划预览后再执行。
+
+方式二：直接粘贴 GitHub 地址（不需要先克隆或本地构建，仓库已包含 `packages/dsh-plugin/dist` 产物）：
+
+```text
+https://github.com/yjwffgsfm/dsh-config-sync.git#path:packages/dsh-plugin
+```
+
+也可以使用 pnpm 简写 `github:yjwffgsfm/dsh-config-sync#path:packages/dsh-plugin`。`#path:packages/dsh-plugin` 指定安装 monorepo 中声明了 `dsh.bundle` 的 `@dsh-config-sync/dsh-plugin`；仓库根 `dsh-config-sync-workspace` 是 pnpm 工作区根、未声明 `dsh.bundle`，直接填仓库根地址会报「这个包没有声明组合包」。
 
 插件行为说明：
 
