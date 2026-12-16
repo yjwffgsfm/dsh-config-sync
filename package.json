@@ -1,16 +1,43 @@
 {
-  "name": "dsh-config-sync-workspace",
-  "version": "0.0.0",
+  "name": "@dsh-config-sync/dsh-plugin",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "DeepSeek Harness configuration sync with path-root mapping, reviewed plans, transactional apply and rollback.",
   "packageManager": "pnpm@11.28.5",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./client": "./dist/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
   "engines": {
-    "node": ">=24"
+    "node": ">=22",
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
   },
   "scripts": {
-    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/cli/tsconfig.json && node packages/dsh-plugin/build.mjs && node packages/ui/build.mjs",
-    "typecheck": "tsc -p packages/cli/tsconfig.typecheck.json && tsc -p packages/dsh-plugin/tsconfig.json && tsc -p packages/ui/tsconfig.json",
-    "test": "tsc -p packages/core/tsconfig.json && tsc -p packages/cli/tsconfig.json && node packages/dsh-plugin/build.mjs && node packages/ui/build.mjs && node --test packages/core/test/path-mapper.test.ts packages/core/test/manifest.test.ts packages/core/test/planner.test.ts packages/core/test/scan.test.ts packages/core/test/apply.test.ts packages/core/test/git-sync.test.ts packages/cli/test/cli.test.ts packages/dsh-plugin/test/host.test.ts packages/ui/test/logic.test.ts packages/ui/test/client.test.ts"
+    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/cli/tsconfig.json && node build.mjs && node packages/ui/build.mjs",
+    "typecheck": "tsc -p packages/cli/tsconfig.typecheck.json && tsc -p tsconfig.json && tsc -p packages/ui/tsconfig.json",
+    "test": "tsc -p packages/core/tsconfig.json && tsc -p packages/cli/tsconfig.json && node build.mjs && node packages/ui/build.mjs && node --test packages/core/test/path-mapper.test.ts packages/core/test/manifest.test.ts packages/core/test/planner.test.ts packages/core/test/scan.test.ts packages/core/test/apply.test.ts packages/core/test/git-sync.test.ts packages/cli/test/cli.test.ts test/host.test.ts packages/ui/test/logic.test.ts packages/ui/test/client.test.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -46,7 +46,7 @@ packages/
 
 根 `package.json` 脚本：
 
-- `build`：core `tsc` → cli `tsc` → `packages/dsh-plugin/build.mjs` → `packages/ui/build.mjs`。
+- `build`：core `tsc` → cli `tsc` → 根 `build.mjs` → `packages/ui/build.mjs`。
 - `typecheck`：CLI typecheck（连同 core 源类型）、Host 包、UI 包。
 - `test`：编译 core/cli、打包 Host/UI，再运行 9 个 `node --test` 测试文件。
 
@@ -200,7 +200,7 @@ sync.lock/owner.json             独占锁与持有者信息
 
 ## 6. UI 契约
 
-- `packages/ui/build.mjs` 从 `packages/dsh-plugin/package.json` 读取包名作为模块 id，要求 `dsh.client.platform === 'web'` 且 `exports['./client']` 位于插件包内，然后用 esbuild 输出 CJS 到 `packages/dsh-plugin/dist/client.js`，外层包装为 `window.__ModuleLoader__.load({ id, factory: (require) => ... })`。
+- `packages/ui/build.mjs` 从根 `package.json` 读取包名作为模块 id，要求 `dsh.client.platform === 'web'` 且 `exports['./client']` 位于插件包内，然后用 esbuild 输出 CJS 到 `dist/client.js`，外层包装为 `window.__ModuleLoader__.load({ id, factory: (require) => ... })`。
 - Client 模块只从浏览器模块表 `require('react')` 获取 React；导出 `inject = ['slots']` 与 `apply(ctx)`。
 - 注册方式：`ctx.slots.inject('main', () => ctx.slots.inject('sidebar.panellist', () => ...))`，成对注册 `main`（key `dsh-config-sync`）与 `sidebar.panellist`（id `dsh-config-sync`，order 36），清理函数同时释放两者。
 - locale：使用 `ctx.locale.getSnapshot()` 的 `active` 字段，并订阅 `ctx.locale.subscribe()` 的变化；无法读取时按 `document.documentElement.lang`/`navigator.language` 兜底。页面内嵌中英文案，未向宿主注册字典命名空间。

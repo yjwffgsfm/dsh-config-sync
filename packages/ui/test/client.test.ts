@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
-const clientPath = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dsh-plugin', 'dist', 'client.js')
-const pluginManifestPath = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dsh-plugin', 'package.json')
+const clientPath = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'dist', 'client.js')
+const pluginManifestPath = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'package.json')
 
 test('client bundle registers the sidebar row and matching main page', async () => {
   const code = await readFile(clientPath, 'utf8')

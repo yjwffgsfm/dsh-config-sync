@@ -7361,7 +7361,7 @@ var require_dist = __commonJS({
   }
 });
 
-// packages/dsh-plugin/src/index.ts
+// src/index.ts
 import { homedir, hostname } from "node:os";
 import { readFile as readFile8, readdir as readdir3 } from "node:fs/promises";
 import { join as join8 } from "node:path";
@@ -9976,7 +9976,7 @@ async function installProfileDependencies(options) {
   }
 }
 
-// packages/dsh-plugin/src/index.ts
+// src/index.ts
 function nonEmpty(value) {
   if (typeof value !== "string") return void 0;
   const trimmed = value.trim();

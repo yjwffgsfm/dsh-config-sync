@@ -4,25 +4,25 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const pluginDir = resolve(here, '..', 'dsh-plugin')
+const pluginDir = resolve(here, '..', '..')
 const pluginManifest = JSON.parse(await readFile(join(pluginDir, 'package.json'), 'utf8'))
 const moduleId = pluginManifest?.name
 const clientExport = pluginManifest?.exports?.['./client']
 
 if (typeof moduleId !== 'string' || moduleId.length === 0) {
-  throw new Error('dsh-plugin/package.json must declare a package name for the Client module id')
+  throw new Error('package.json must declare a package name for the Client module id')
 }
 if (pluginManifest?.dsh?.client?.platform !== 'web') {
-  throw new Error('dsh-plugin/package.json must declare dsh.client.platform as "web"')
+  throw new Error('package.json must declare dsh.client.platform as "web"')
 }
 if (typeof clientExport !== 'string' || clientExport.length === 0) {
-  throw new Error('dsh-plugin/package.json must export "./client" as a bundle path')
+  throw new Error('package.json must export "./client" as a bundle path')
 }
 
 const outfile = resolve(pluginDir, clientExport)
 const withinPlugin = relative(pluginDir, outfile)
 if (withinPlugin.length === 0 || withinPlugin.startsWith('..') || isAbsolute(withinPlugin)) {
-  throw new Error(`dsh-plugin "./client" export must stay inside the plugin package: ${clientExport}`)
+  throw new Error(`"./client" export must stay inside the plugin package: ${clientExport}`)
 }
 const outDir = dirname(outfile)
 

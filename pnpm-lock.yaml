@@ -33,8 +33,6 @@ importers:
         specifier: ^2.8.0
         version: 2.9.1
 
-  packages/dsh-plugin: {}
-
   packages/ui: {}
 
 packages:

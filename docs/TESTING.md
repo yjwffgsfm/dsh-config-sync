@@ -25,7 +25,7 @@ pnpm test
 | `packages/core/test/scan.test.ts` | 白名单抓取与 denylist/忽略目录；optional 来源映射失败告警；父目录 symlink 逃逸拒绝；疑似凭据与凭据文件跳过；单文件 symlink 跳过 |
 | `packages/core/test/apply.test.ts` | 写入与 verify/rollback；写入后校验失败自动回滚；计划过期、篡改与被改摘要拒绝；并发锁与存活锁保护；外部修改后 rollback 默认拒绝/force 覆盖；回滚重试与崩溃恢复；symlink 父目录逃逸拒绝；journal 记录完整性校验 |
 | `packages/cli/test/cli.test.ts` | 端到端 capture → plan → 拒绝无 `--yes` 的 apply → apply → status → verify → rollback；非法参数退出码；有冲突的 plan 非零退出 |
-| `packages/dsh-plugin/test/host.test.ts` | Host 路由注册；Origin/owner Peer 鉴权；原型链方法 405；400/413 参数错误；`configEditor` 保存与缺失/拒绝；`~` 路径展开与空白环境变量；`profileName` 越界；capture/plan 冲突阻断；bundle manifest 与资源声明；独立复制 `dist/index.js` 加载 |
+| `test/host.test.ts` | Host 路由注册；Origin/owner Peer 鉴权；原型链方法 405；400/413 参数错误；`configEditor` 保存与缺失/拒绝；`~` 路径展开与空白环境变量；`profileName` 越界；capture/plan 冲突阻断；bundle manifest 与资源声明；独立复制 `dist/index.js` 加载 |
 | `packages/ui/test/logic.test.ts` | LocaleSnapshot 字段读取（含 `active`）；中文/英文标签映射；计划阻塞判定（envelope 失败、blockers、conflict、blocked、delete） |
 | `packages/ui/test/client.test.ts` | Client bundle 以插件包名注册，暴露 `inject: ['slots']` 与 `apply`，仅 `require('react')`，成对注册 `main` 与 `sidebar.panellist` 并同时清理 |
 
