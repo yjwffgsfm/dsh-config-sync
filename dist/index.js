@@ -9784,6 +9784,7 @@ async function getGitSyncStatus(config) {
 async function commitLocalSnapshot(repoPath, envKey) {
   await ensureByteExactAttributes(repoPath);
   await checkedGit(repoPath, ["add", "-A"], "git add", envKey);
+  await checkedGit(repoPath, ["add", "--renormalize", "-u"], "git add --renormalize", envKey);
   const staged = await runGit(repoPath, ["diff", "--cached", "--quiet"], envKey);
   if (staged.exitCode === 0) return false;
   await checkedGit(
