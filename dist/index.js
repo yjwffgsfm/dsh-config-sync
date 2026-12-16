@@ -7434,6 +7434,23 @@ var DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS = [
   "node_modules",
   "cache"
 ];
+var PLUGIN_DATA_CONFIG_EXTENSIONS = [
+  ".json",
+  ".jsonc",
+  ".yaml",
+  ".yml",
+  ".toml",
+  ".ini",
+  ".conf",
+  ".cfg",
+  ".xml",
+  ".properties"
+];
+function isPluginDataConfigFile(name) {
+  if (name.startsWith(".") || name.includes("\\")) return false;
+  const lower = name.toLowerCase();
+  return PLUGIN_DATA_CONFIG_EXTENSIONS.some((extension) => lower.endsWith(extension));
+}
 var DEFAULT_SYNC_POLICY = {
   mode: "config-and-plugins",
   enabledGroups: [
@@ -8249,8 +8266,11 @@ async function scanConfig(options) {
         entries.sort((a, b) => compareStrings2(a.name, b.name));
         const includePluginData = policy.includePluginData === void 0 ? void 0 : new Set(policy.includePluginData);
         for (const entry of entries) {
-          if (entry.name.startsWith(".") || !entry.isDirectory() || entry.isSymbolicLink()) continue;
-          if (DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(entry.name)) continue;
+          if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+          const isDirectory2 = entry.isDirectory();
+          const isLooseConfig = entry.isFile() && isPluginDataConfigFile(entry.name);
+          if (!isDirectory2 && !isLooseConfig) continue;
+          if (isDirectory2 && DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(entry.name)) continue;
           if (policy.denyPathSegments?.includes(entry.name) === true) continue;
           if (includePluginData !== void 0 && !includePluginData.has(entry.name)) continue;
           const targetAbs = join2(homeAbs, entry.name);
@@ -8262,6 +8282,15 @@ async function scanConfig(options) {
               `plugin-data|dshHome|${entry.name}`,
               error instanceof Error ? error.message : String(error)
             ));
+            continue;
+          }
+          if (isLooseConfig) {
+            if (seenTargets.has(targetKey("dshHome", entry.name))) continue;
+            await addFile(
+              { group: "plugin-data", rootId: "dshHome", relativePath: entry.name, kind: "file", optional: true },
+              entry.name,
+              targetAbs
+            );
             continue;
           }
           await walkDirectory(
@@ -8279,7 +8308,10 @@ async function scanConfig(options) {
         }
         storageEntries.sort((a, b) => compareStrings2(a.name, b.name));
         for (const entry of storageEntries) {
-          if (entry.name.startsWith(".") || !entry.isDirectory() || entry.isSymbolicLink()) continue;
+          if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+          const isDirectory2 = entry.isDirectory();
+          const isLooseConfig = entry.isFile() && isPluginDataConfigFile(entry.name);
+          if (!isDirectory2 && !isLooseConfig) continue;
           const relativePath = `storages/${entry.name}`;
           if (policy.denyPathSegments?.some((segment) => relativePath.split("/").includes(segment)) === true) continue;
           if (includePluginData !== void 0 && !includePluginData.has(relativePath)) continue;
@@ -8292,6 +8324,15 @@ async function scanConfig(options) {
               `plugin-data|dshHome|${relativePath}`,
               error instanceof Error ? error.message : String(error)
             ));
+            continue;
+          }
+          if (isLooseConfig) {
+            if (seenTargets.has(targetKey("dshHome", relativePath))) continue;
+            await addFile(
+              { group: "plugin-data", rootId: "dshHome", relativePath, kind: "file", optional: true },
+              relativePath,
+              targetAbs
+            );
             continue;
           }
           await walkDirectory(
@@ -10150,13 +10191,13 @@ var ConfigSyncService = class {
     let pluginData = [];
     try {
       const entries = await readdir3(config.dshHome, { withFileTypes: true });
-      pluginData = entries.filter((entry) => entry.isDirectory() && !entry.isSymbolicLink()).map((entry) => entry.name).filter((name) => !name.startsWith(".") && !DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(name)).sort();
+      pluginData = entries.filter((entry) => !entry.isSymbolicLink() && !entry.name.startsWith(".") && (entry.isDirectory() ? !DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(entry.name) : entry.isFile() && isPluginDataConfigFile(entry.name))).map((entry) => entry.name).sort();
     } catch {
     }
     try {
       const entries = await readdir3(join9(config.dshHome, "storages"), { withFileTypes: true });
       for (const entry of entries) {
-        if (entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith(".")) {
+        if (!entry.isSymbolicLink() && !entry.name.startsWith(".") && (entry.isDirectory() || entry.isFile() && isPluginDataConfigFile(entry.name))) {
           pluginData.push(`storages/${entry.name}`);
         }
       }

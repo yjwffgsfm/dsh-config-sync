@@ -21,7 +21,7 @@ export type {
   WorkspaceRecord,
 } from './types.ts'
 
-export { DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS, DEFAULT_SYNC_POLICY } from './policy.ts'
+export { DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS, DEFAULT_SYNC_POLICY, isPluginDataConfigFile } from './policy.ts'
 export { createFsProbe, isErrno, pathExists } from './hash.ts'
 export { scanConfig, type ScanOptions, type ScanResult } from './scan.ts'
 export { planApply, selectPlan, type PlanApplyOptions, type PlanSelection } from './planner.ts'

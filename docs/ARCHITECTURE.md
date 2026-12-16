@@ -167,7 +167,7 @@ sync.lock/owner.json             独占锁与持有者信息
   - `presets`：`dshHome/.agent-presets/**`；
   - `memory`：`dshHome/soul-md/**`；
   - `plugin-settings`：`.dsh-market/state.json`、`storages/mcp_connector.json`、`dsh-windows-mcp.versions.json`、`dsh-startup.json`（boot-suite 的开机画面/声音等设置）等显式白名单；
-  - `plugin-data`：自动枚举 `dshHome` 一级插件目录（跳过 sessions/attachments/backups/storages/dsh-market/runtime/cache 等）；
+  - `plugin-data`：自动枚举 `dshHome` 一级插件目录并收录 `dshHome` 顶层与 `storages/` 下的散配置文件（受黑名单约束；跳过 sessions/attachments/backups/storages 顶层扫描/dsh-market/runtime/cache 等运行时目录）；
   - `local-plugins`：解析 Profile `package.json` 的 `link:` 依赖，复制源码目录到 `local-plugin-sources/<依赖名>`，并把依赖改写成 `link:../../local-plugin-sources/<依赖名>`；`node_modules`、`.git`、凭据文件名和超限文件跳过；
   - denylist 目录段：`.git`、`node_modules`、`sessions`、`attachments`、`local-plugins`、`workspaces`、`cache`、`logs`、`electron`、`browser-profile`、`browser-profiles`；
   - denylist 文件模式：`.env*`、`.credentials.yaml`、`.npmrc`/`.pypirc`/`.netrc`、`*credentials*.json`、token/secret/password 结构化配置文件、`relay*.json`、`workspace(-registry).json`、SSH 私钥名、`*.db`/`*.sqlite*`、`*.pem`/`*.key`/`*.pfx`/`*.p12`；

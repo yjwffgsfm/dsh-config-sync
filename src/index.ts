@@ -13,6 +13,7 @@ import {
   GitConflictError,
   installProfileDependencies,
   isErrno,
+  isPluginDataConfigFile,
   listJournalSummaries,
   lockDirPath,
   pathExists,
@@ -334,9 +335,12 @@ export class ConfigSyncService {
     try {
       const entries = await readdir(config.dshHome, { withFileTypes: true })
       pluginData = entries
-        .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
+        .filter((entry) => !entry.isSymbolicLink() && !entry.name.startsWith('.') && (
+          entry.isDirectory()
+            ? !DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(entry.name)
+            : entry.isFile() && isPluginDataConfigFile(entry.name)
+        ))
         .map((entry) => entry.name)
-        .filter((name) => !name.startsWith('.') && !DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS.includes(name))
         .sort()
     } catch {
       // Missing DSH home: keep the list empty.
@@ -344,7 +348,9 @@ export class ConfigSyncService {
     try {
       const entries = await readdir(join(config.dshHome, 'storages'), { withFileTypes: true })
       for (const entry of entries) {
-        if (entry.isDirectory() && !entry.isSymbolicLink() && !entry.name.startsWith('.')) {
+        if (!entry.isSymbolicLink() && !entry.name.startsWith('.') && (
+          entry.isDirectory() || (entry.isFile() && isPluginDataConfigFile(entry.name))
+        )) {
           pluginData.push(`storages/${entry.name}`)
         }
       }

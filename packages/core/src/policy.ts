@@ -95,6 +95,26 @@ export const DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS: readonly string[] = [
   'cache',
 ]
 
+/** Config-like file extensions auto-discovered as plugin data at the DSH home root and under storages/. */
+export const PLUGIN_DATA_CONFIG_EXTENSIONS: readonly string[] = [
+  '.json',
+  '.jsonc',
+  '.yaml',
+  '.yml',
+  '.toml',
+  '.ini',
+  '.conf',
+  '.cfg',
+  '.xml',
+  '.properties',
+]
+
+export function isPluginDataConfigFile(name: string): boolean {
+  if (name.startsWith('.') || name.includes('\\')) return false
+  const lower = name.toLowerCase()
+  return PLUGIN_DATA_CONFIG_EXTENSIONS.some((extension) => lower.endsWith(extension))
+}
+
 /**
  * Default policy: migrate configuration plus plugins (profile dependencies and
  * lockfile, local linked plugin sources, plugin settings/data). Session logs
