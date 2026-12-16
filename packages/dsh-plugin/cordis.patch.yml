@@ -1,0 +1,8 @@
+- insert:
+    - id: dsh-config-sync
+      name: '@dsh-config-sync/dsh-plugin'
+      config:
+        repoPath: ''
+        profileName: ''
+        dshHome: ''
+        stateDir: ''

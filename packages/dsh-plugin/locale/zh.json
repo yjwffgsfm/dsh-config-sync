@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "配置同步",
+    "description": "按路径根映射生成本机配置快照，先预览计划再事务化落地，支持自检与回滚。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

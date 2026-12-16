@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Config sync",
+    "description": "Plan, apply, verify and roll back DeepSeek Harness configuration with path-root mapping and a local snapshot repository.",
+    "detail": "docs/DETAIL.md"
+  }
+}

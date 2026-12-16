@@ -1,0 +1,21 @@
+{
+  "name": "dsh-config-sync-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.28.5",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/cli/tsconfig.json && node packages/dsh-plugin/build.mjs && node packages/ui/build.mjs",
+    "typecheck": "tsc -p packages/cli/tsconfig.typecheck.json && tsc -p packages/dsh-plugin/tsconfig.json && tsc -p packages/ui/tsconfig.json",
+    "test": "tsc -p packages/core/tsconfig.json && tsc -p packages/cli/tsconfig.json && node packages/dsh-plugin/build.mjs && node packages/ui/build.mjs && node --test packages/core/test/path-mapper.test.ts packages/core/test/manifest.test.ts packages/core/test/planner.test.ts packages/core/test/scan.test.ts packages/core/test/apply.test.ts packages/core/test/git-sync.test.ts packages/cli/test/cli.test.ts packages/dsh-plugin/test/host.test.ts packages/ui/test/logic.test.ts packages/ui/test/client.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}
