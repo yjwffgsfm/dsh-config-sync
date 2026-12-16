@@ -158,7 +158,7 @@ https://github.com/yjwffgsfm/dsh-config-sync
   - `skills`：`dshHome/skills/**`、`agentsHome/skills/**`；
   - `presets`：`dshHome/.agent-presets/**`；
   - `memory`：`dshHome/soul-md/**`；
-  - `plugin-settings`：`.dsh-market/state.json`、`storages/mcp_connector.json`、`dsh-windows-mcp.versions.json` 等显式白名单；
+  - `plugin-settings`：`.dsh-market/state.json`、`storages/mcp_connector.json`、`dsh-windows-mcp.versions.json`、`dsh-startup.json`（boot-suite 的开机画面/声音等设置）等显式白名单；
   - `plugin-data`：自动扫描 `dshHome` 一级插件数据目录，排除 `profiles`、`sessions`、`attachments`、`backups`、`storages`、`dsh-market`、`cache`、`logs` 等运行时目录；
   - `local-plugins`：读取 Profile `package.json` 中 `link:` 依赖，把对应源码目录收进快照的 `local-plugin-sources/<依赖名>`，并把依赖值改写成可移植的 `link:../../local-plugin-sources/<依赖名>`。
 - 默认不处理会话、附件、工作区文件和工作区登记表 `storages/workspace.json`；SQLite/数据库、可执行文件、缓存和凭据命名的文件按 denylist 跳过。

@@ -44,6 +44,7 @@ export const DEFAULT_CONFIG_SOURCES: readonly ConfigSource[] = [
   { group: 'plugin-settings', rootId: 'profileRoot', relativePath: '.dsh-market/state.json', kind: 'file', optional: true },
   { group: 'plugin-settings', rootId: 'dshHome', relativePath: 'storages/mcp_connector.json', kind: 'file', optional: true },
   { group: 'plugin-settings', rootId: 'dshHome', relativePath: 'dsh-windows-mcp.versions.json', kind: 'file', optional: true },
+  { group: 'plugin-settings', rootId: 'dshHome', relativePath: 'dsh-startup.json', kind: 'file', optional: true },
 ]
 
 export const DEFAULT_DENY_PATH_SEGMENTS: readonly string[] = [

@@ -219,6 +219,7 @@ test('scanConfig captures plugin data, plugin settings and linked local plugins'
     await put(f.dshHome, 'storages/mcp_connector.json', '{"servers":[]}\n')
     await put(f.dshHome, 'storages/dsh-model-benchmark/state.json', '{"benchmark":true}\n')
     await put(f.dshHome, 'dsh-windows-mcp.versions.json', '{}\n')
+    await put(f.dshHome, 'dsh-startup.json', '{"enabled":true,"theme":"light"}\n')
     await put(f.profileRoot, '.dsh-market/state.json', '{"ok":true}\n')
     await put(f.profileRoot, 'pnpm-lock.yaml', 'lockfileVersion: "9.0"\n')
 
@@ -255,6 +256,7 @@ test('scanConfig captures plugin data, plugin settings and linked local plugins'
     const pluginSettingsFiles = groups['plugin-settings']?.files ?? []
     assert.ok(pluginSettingsFiles.some((entry) => entry.relativePath === 'storages/mcp_connector.json'))
     assert.ok(pluginSettingsFiles.some((entry) => entry.relativePath === 'dsh-windows-mcp.versions.json'))
+    assert.ok(pluginSettingsFiles.some((entry) => entry.relativePath === 'dsh-startup.json'))
     assert.ok(pluginSettingsFiles.some((entry) => entry.relativePath === '.dsh-market/state.json'))
   } finally {
     await rm(f.base, { recursive: true, force: true })

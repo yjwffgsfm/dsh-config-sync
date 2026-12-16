@@ -7386,7 +7386,8 @@ var DEFAULT_CONFIG_SOURCES = [
   { group: "memory", rootId: "dshHome", relativePath: "soul-md", kind: "directory", optional: true },
   { group: "plugin-settings", rootId: "profileRoot", relativePath: ".dsh-market/state.json", kind: "file", optional: true },
   { group: "plugin-settings", rootId: "dshHome", relativePath: "storages/mcp_connector.json", kind: "file", optional: true },
-  { group: "plugin-settings", rootId: "dshHome", relativePath: "dsh-windows-mcp.versions.json", kind: "file", optional: true }
+  { group: "plugin-settings", rootId: "dshHome", relativePath: "dsh-windows-mcp.versions.json", kind: "file", optional: true },
+  { group: "plugin-settings", rootId: "dshHome", relativePath: "dsh-startup.json", kind: "file", optional: true }
 ];
 var DEFAULT_DENY_PATH_SEGMENTS = [
   ".git",
