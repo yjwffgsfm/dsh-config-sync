@@ -3,7 +3,7 @@
 ## 1. 包结构
 
 ```text
-package.json + cordis.patch.yml      DSH bundle @dsh-config-sync/dsh-plugin
+package.json + cordis.patch.yml      DSH bundle @yjwffgsfm/dsh-config-sync
 src/index.ts                         ConfigSyncService、鉴权路由、设置保存
 packages/core/src/
   types.ts ids.ts version.ts         数据模型与稳定 ID

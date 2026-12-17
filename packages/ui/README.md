@@ -1,6 +1,6 @@
 # @dsh-config-sync/ui
 
-Browser client for `@dsh-config-sync/dsh-plugin`. It renders the config-sync page in keyed `main` and registers the matching `sidebar.panellist` row.
+Browser client for `@yjwffgsfm/dsh-config-sync`. It renders the config-sync page in keyed `main` and registers the matching `sidebar.panellist` row.
 
 The module is wrapped in `window.__ModuleLoader__.load({ id, factory })`; the package name and `exports["./client"]` path come from the root `package.json`. `build.mjs` emits the browser bundle to `dist/client.js`.
 

@@ -1,6 +1,6 @@
 - insert:
     - id: dsh-config-sync
-      name: '@dsh-config-sync/dsh-plugin'
+      name: '@yjwffgsfm/dsh-config-sync'
       config:
         repoPath: ''
         profileName: ''

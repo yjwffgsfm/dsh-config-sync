@@ -6,7 +6,7 @@ const { useCallback, useEffect, useState, useSyncExternalStore } = React
 
 export const inject = ['slots']
 
-const PACKAGE_ID = '@dsh-config-sync/dsh-plugin'
+const PACKAGE_ID = '@yjwffgsfm/dsh-config-sync'
 const PANEL_ID = 'dsh-config-sync'
 const GROUPS: ReadonlyArray<{ id: string; zh: string; en: string }> = [
   { id: 'profile', zh: '插件与 Profile 配置（package.json / lockfile）', en: 'Plugins and profile config (package.json / lockfile)' },

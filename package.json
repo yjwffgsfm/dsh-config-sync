@@ -1,9 +1,16 @@
 {
-  "name": "@dsh-config-sync/dsh-plugin",
+  "name": "@yjwffgsfm/dsh-config-sync",
   "version": "1.0.0",
-  "private": true,
   "type": "module",
   "description": "DeepSeek Harness configuration sync with path-root mapping, reviewed plans, transactional apply and rollback.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yjwffgsfm/dsh-config-sync.git"
+  },
+  "homepage": "https://github.com/yjwffgsfm/dsh-config-sync#readme",
+  "bugs": {
+    "url": "https://github.com/yjwffgsfm/dsh-config-sync/issues"
+  },
   "packageManager": "pnpm@11.28.5",
   "main": "./dist/index.js",
   "exports": {

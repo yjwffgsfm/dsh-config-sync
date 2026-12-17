@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: "@dsh-config-sync/dsh-plugin",
+  id: "@yjwffgsfm/dsh-config-sync",
   factory: (require) => {
     const module = { exports: {} };
     const exports = module.exports;
@@ -152,7 +152,7 @@ function issueTargetText(target, lang) {
 var h = React.createElement;
 var { useCallback, useEffect, useState, useSyncExternalStore } = React;
 var inject = ["slots"];
-var PACKAGE_ID = "@dsh-config-sync/dsh-plugin";
+var PACKAGE_ID = "@yjwffgsfm/dsh-config-sync";
 var PANEL_ID = "dsh-config-sync";
 var GROUPS = [
   { id: "profile", zh: "\u63D2\u4EF6\u4E0E Profile \u914D\u7F6E\uFF08package.json / lockfile\uFF09", en: "Plugins and profile config (package.json / lockfile)" },

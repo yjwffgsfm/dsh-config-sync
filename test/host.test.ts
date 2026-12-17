@@ -584,7 +584,7 @@ test('package manifest declares the current DSH contract and packaged resources'
 
   const patch = await readFile(join(packageRoot, 'cordis.patch.yml'), 'utf8')
   assert.match(patch, /id:\s*dsh-config-sync/)
-  assert.match(patch, /name:\s*['"]@dsh-config-sync\/dsh-plugin['"]/)
+  assert.match(patch, /name:\s*['"]@yjwffgsfm\/dsh-config-sync['"]/)
 
   const en = JSON.parse(await readFile(join(packageRoot, 'locale', 'en.json'), 'utf8'))
   const zh = JSON.parse(await readFile(join(packageRoot, 'locale', 'zh.json'), 'utf8'))

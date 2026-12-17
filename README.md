@@ -1,6 +1,6 @@
 # dsh-config-sync
 
-DeepSeek Harness 配置与插件迁移插件（当前版本 `1.0.0`）：抓取可读快照、生成并审阅计划、事务化应用、校验、Git 同步与回滚。仓库根目录就是可安装的 DSH bundle `@dsh-config-sync/dsh-plugin`。
+DeepSeek Harness 配置与插件迁移插件（当前版本 `1.0.0`）：抓取可读快照、生成并审阅计划、事务化应用、校验、Git 同步与回滚。插件目录就是可安装的 DSH bundle `@yjwffgsfm/dsh-config-sync`。
 
 ## 目录
 
