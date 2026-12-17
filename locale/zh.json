@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "配置同步",
-    "description": "按路径根映射生成本机配置快照，先预览计划再事务化落地，支持自检与回滚。",
-    "detail": "docs/DETAIL.zh.md"
+    "description": "为 DeepSeek Harness 生成配置与插件快照，审阅迁移计划后事务化应用、校验和回滚，并支持 Git 同步。"
   }
 }

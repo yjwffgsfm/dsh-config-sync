@@ -120,7 +120,7 @@ test('status route requires an owner peer', async () => {
     const body = JSON.parse(accepted.body)
     assert.equal(body.ok, true)
     assert.equal(body.stateDir, configState.stateDir)
-    assert.equal(body.engineVersion, '1.0.0')
+    assert.equal(body.engineVersion, '1.0.1')
   } finally {
     await rm(base, { recursive: true, force: true })
   }
@@ -592,11 +592,8 @@ test('package manifest declares the current DSH contract and packaged resources'
     assert.equal(typeof locale.meta.title, 'string')
     assert.ok(locale.meta.title.length > 0)
     assert.equal(typeof locale.meta.description, 'string')
-    assert.ok(locale.meta.detail.endsWith('.md'))
-    await readFile(join(packageRoot, locale.meta.detail), 'utf8')
+    assert.equal(locale.meta.detail, undefined)
   }
-  assert.equal(en.meta.detail, 'docs/DETAIL.md')
-  assert.equal(zh.meta.detail, 'docs/DETAIL.zh.md')
 
   const icon = await readFile(join(packageRoot, 'icon.svg'), 'utf8')
   assert.match(icon, /^<svg\b/)

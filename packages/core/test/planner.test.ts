@@ -19,7 +19,7 @@ const roots: readonly RootMapping[] = [
 
 function makeManifest(mode: SyncManifest['mode'] = 'config-only'): SyncManifest {
   return createManifest({
-    engineVersion: '1.0.0',
+    engineVersion: '1.0.1',
     sourceMachineId: 'machine-a',
     snapshotId: 'snap-1',
     createdAt: '2026-12-15T00:00:00.000Z',
@@ -199,7 +199,7 @@ test('selectPlan narrows entries, manifest files and unrelated blockers', async 
 
 test('planApply turns probe failures into blockers', async () => {
   const manifest = createManifest({
-    engineVersion: '1.0.0',
+    engineVersion: '1.0.1',
     sourceMachineId: 'machine-a',
     snapshotId: 'snap-2',
     createdAt: '2026-12-15T00:00:00.000Z',

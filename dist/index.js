@@ -7367,7 +7367,7 @@ import { readFile as readFile7, readdir as readdir4 } from "node:fs/promises";
 import { join as join10 } from "node:path";
 
 // packages/core/src/version.ts
-var ENGINE_VERSION = "1.0.0";
+var ENGINE_VERSION = "1.0.1";
 var MANIFEST_SCHEMA_VERSION = 1;
 
 // packages/core/src/policy.ts
