@@ -9107,6 +9107,47 @@ async function writeTempFile(path, bytes, mode) {
   }
 }
 var failureMessage2 = (error) => error instanceof Error ? error.message : String(error);
+async function assertLinkedLocalPluginsComplete(manifestFiles, manifestByTarget, blobByTarget, blobs) {
+  const profilePackages = manifestFiles.filter((file2) => file2.rootId === "profileRoot" && file2.relativePath === "package.json");
+  for (const profileFile of profilePackages) {
+    const key = targetKey(profileFile.rootId, profileFile.relativePath);
+    const bytes = blobByTarget.get(key) ?? await blobs.read(profileFile.hash);
+    let parsed;
+    try {
+      parsed = JSON.parse(Buffer.from(bytes).toString("utf8"));
+    } catch {
+      continue;
+    }
+    const dependencies = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed.dependencies : void 0;
+    if (dependencies === null || typeof dependencies !== "object" || Array.isArray(dependencies)) continue;
+    for (const [name, spec] of Object.entries(dependencies)) {
+      if (typeof spec !== "string") continue;
+      const match = /^link:\.\.\/\.\.\/local-plugin-sources\/(.+)$/.exec(spec.trim());
+      if (match === null) continue;
+      const pluginName = match[1];
+      const packageRelative = `local-plugin-sources/${pluginName}/package.json`;
+      const packageKey = targetKey("dshHome", packageRelative);
+      const packageEntry = manifestByTarget.get(packageKey);
+      if (packageEntry === void 0) {
+        throw new Error(`LINKED_PLUGIN_INCOMPLETE: profile dependency "${name}" links to local-plugin-sources/${pluginName}, but ${packageRelative} is not included in this apply selection`);
+      }
+      const packageBytes = blobByTarget.get(packageKey) ?? await blobs.read(packageEntry.hash);
+      let pluginPackage;
+      try {
+        pluginPackage = JSON.parse(Buffer.from(packageBytes).toString("utf8"));
+      } catch {
+        continue;
+      }
+      const exportsField = pluginPackage.exports;
+      if (exportsField === null || typeof exportsField !== "object" || Array.isArray(exportsField)) continue;
+      if (!Object.prototype.hasOwnProperty.call(exportsField, "./locale/*.json")) continue;
+      const englishRelative = `local-plugin-sources/${pluginName}/locale/en.json`;
+      if (!manifestByTarget.has(targetKey("dshHome", englishRelative))) {
+        throw new Error(`LINKED_PLUGIN_INCOMPLETE: profile dependency "${name}" links to local-plugin-sources/${pluginName}, but ${englishRelative} is not included in this apply selection; include the complete local plugin source`);
+      }
+    }
+  }
+}
 async function applyPlan(options) {
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   let lock;
@@ -9190,6 +9231,7 @@ async function applyPlan(options) {
       return { key, bytes };
     });
     for (const item of prechecked) if (item.bytes !== void 0) blobByTarget.set(item.key, item.bytes);
+    await assertLinkedLocalPluginsComplete(manifestFiles, manifestByTarget, blobByTarget, options.blobs);
     const startedAt = now().toISOString();
     const journalId = `txn-${now().getTime()}-${randomUUID4().slice(0, 8)}`;
     backupDir = join6(options.stateDir, "backups", journalId);
@@ -9690,6 +9732,9 @@ async function ensureByteExactAttributes(repoPath, envKey) {
 async function commitLocalSnapshot(repoPath, envKey) {
   await ensureByteExactAttributes(repoPath, envKey);
   await checkedGit(repoPath, ["add", "-A"], "git add", envKey);
+  const snapshotPaths = ["manifest.json", ".gitattributes"];
+  if (existsSync(join8(repoPath, "generations"))) snapshotPaths.push("generations");
+  await checkedGit(repoPath, ["add", "-A", "-f", "--", ...snapshotPaths], "git add snapshot files", envKey);
   await checkedGit(repoPath, ["add", "--renormalize", "-u"], "git add --renormalize", envKey);
   if ((await runGit(repoPath, ["diff", "--cached", "--quiet"], envKey)).exitCode === 0) return false;
   await checkedGit(repoPath, [

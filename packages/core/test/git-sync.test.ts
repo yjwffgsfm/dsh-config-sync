@@ -179,3 +179,31 @@ test('git sync refuses a repoPath nested inside another work tree', async () => 
     await rm(base, { recursive: true, force: true })
   }
 })
+
+test('push and pull keep snapshot generation files ignored by a synced .gitignore', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-git-ignored-'))
+  try {
+    const repoA = join(base, 'repo-a')
+    const repoB = join(base, 'repo-b')
+    const bare = join(base, 'remote.git')
+    const generation = join('generations', 'gen-1', 'dshHome', 'local-plugin-sources', 'demo-plugin')
+    await mkdir(join(repoA, generation, 'packages', 'core', 'dist'), { recursive: true })
+    await mkdir(join(repoA, generation, 'locale'), { recursive: true })
+    await mkdir(repoB, { recursive: true })
+    execFileSync('git', ['init', '--bare', bare], { stdio: 'ignore' })
+    await writeFile(join(repoA, 'manifest.json'), '{"snapshot":"generation-ignored-files"}\n', 'utf8')
+    await writeFile(join(repoA, generation, '.gitignore'), 'packages/*/dist/\n', 'utf8')
+    await writeFile(join(repoA, generation, 'locale', 'en.json'), '{"meta":{"title":"Demo"}}\n', 'utf8')
+    const built = 'export const ready = true\n'
+    await writeFile(join(repoA, generation, 'packages', 'core', 'dist', 'index.js'), built, 'utf8')
+    const remoteUrl = pathToFileURL(bare).href
+
+    await pushSnapshotToGit({ repoPath: repoA, remoteUrl, branch: 'main' })
+    await pullSnapshotFromGit({ repoPath: repoB, remoteUrl, branch: 'main' })
+
+    assert.equal(await readFile(join(repoB, generation, 'locale', 'en.json'), 'utf8'), '{"meta":{"title":"Demo"}}\n')
+    assert.equal(await readFile(join(repoB, generation, 'packages', 'core', 'dist', 'index.js'), 'utf8'), built)
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})

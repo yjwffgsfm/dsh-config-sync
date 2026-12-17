@@ -206,6 +206,9 @@ async function ensureByteExactAttributes(repoPath: string, envKey: string): Prom
 async function commitLocalSnapshot(repoPath: string, envKey: string): Promise<boolean> {
   await ensureByteExactAttributes(repoPath, envKey)
   await checkedGit(repoPath, ['add', '-A'], 'git add', envKey)
+  const snapshotPaths = ['manifest.json', '.gitattributes']
+  if (existsSync(join(repoPath, 'generations'))) snapshotPaths.push('generations')
+  await checkedGit(repoPath, ['add', '-A', '-f', '--', ...snapshotPaths], 'git add snapshot files', envKey)
   await checkedGit(repoPath, ['add', '--renormalize', '-u'], 'git add --renormalize', envKey)
   if ((await runGit(repoPath, ['diff', '--cached', '--quiet'], envKey)).exitCode === 0) return false
   await checkedGit(repoPath, [

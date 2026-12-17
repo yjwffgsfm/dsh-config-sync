@@ -85,6 +85,55 @@ async function writeTempFile(path: string, bytes: Uint8Array, mode: number): Pro
 
 const failureMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
+interface ManifestFileLike { readonly rootId: string; readonly relativePath: string; readonly hash: string }
+
+/**
+ * A selected profile package may point at the portable local-plugin-sources copy.
+ * Refuse to write that pointer unless the plugin manifest and its exported English
+ * locale are part of the same selection, otherwise DSH metadata resolution later
+ * scans a directory that this transaction never created.
+ */
+async function assertLinkedLocalPluginsComplete(
+  manifestFiles: readonly ManifestFileLike[],
+  manifestByTarget: ReadonlyMap<string, ManifestFileLike>,
+  blobByTarget: ReadonlyMap<string, Uint8Array>,
+  blobs: BlobSource,
+): Promise<void> {
+  const profilePackages = manifestFiles.filter((file) => file.rootId === 'profileRoot' && file.relativePath === 'package.json')
+  for (const profileFile of profilePackages) {
+    const key = targetKey(profileFile.rootId, profileFile.relativePath)
+    const bytes = blobByTarget.get(key) ?? await blobs.read(profileFile.hash)
+    let parsed: unknown
+    try { parsed = JSON.parse(Buffer.from(bytes).toString('utf8')) } catch { continue }
+    const dependencies = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as { dependencies?: unknown }).dependencies
+      : undefined
+    if (dependencies === null || typeof dependencies !== 'object' || Array.isArray(dependencies)) continue
+    for (const [name, spec] of Object.entries(dependencies as Record<string, unknown>)) {
+      if (typeof spec !== 'string') continue
+      const match = /^link:\.\.\/\.\.\/local-plugin-sources\/(.+)$/.exec(spec.trim())
+      if (match === null) continue
+      const pluginName = match[1]!
+      const packageRelative = `local-plugin-sources/${pluginName}/package.json`
+      const packageKey = targetKey('dshHome', packageRelative)
+      const packageEntry = manifestByTarget.get(packageKey)
+      if (packageEntry === undefined) {
+        throw new Error(`LINKED_PLUGIN_INCOMPLETE: profile dependency "${name}" links to local-plugin-sources/${pluginName}, but ${packageRelative} is not included in this apply selection`)
+      }
+      const packageBytes = blobByTarget.get(packageKey) ?? await blobs.read(packageEntry.hash)
+      let pluginPackage: { exports?: unknown }
+      try { pluginPackage = JSON.parse(Buffer.from(packageBytes).toString('utf8')) as { exports?: unknown } } catch { continue }
+      const exportsField = pluginPackage.exports
+      if (exportsField === null || typeof exportsField !== 'object' || Array.isArray(exportsField)) continue
+      if (!Object.prototype.hasOwnProperty.call(exportsField, './locale/*.json')) continue
+      const englishRelative = `local-plugin-sources/${pluginName}/locale/en.json`
+      if (!manifestByTarget.has(targetKey('dshHome', englishRelative))) {
+        throw new Error(`LINKED_PLUGIN_INCOMPLETE: profile dependency "${name}" links to local-plugin-sources/${pluginName}, but ${englishRelative} is not included in this apply selection; include the complete local plugin source`)
+      }
+    }
+  }
+}
+
 export async function applyPlan(options: ApplyOptions): Promise<ApplyResult> {
   const now = options.now ?? (() => new Date())
   let lock: LockHandle | undefined
@@ -169,6 +218,7 @@ export async function applyPlan(options: ApplyOptions): Promise<ApplyResult> {
       return { key, bytes }
     })
     for (const item of prechecked) if (item.bytes !== undefined) blobByTarget.set(item.key, item.bytes)
+    await assertLinkedLocalPluginsComplete(manifestFiles, manifestByTarget, blobByTarget, options.blobs)
 
     const startedAt = now().toISOString()
     const journalId = `txn-${now().getTime()}-${randomUUID().slice(0, 8)}`

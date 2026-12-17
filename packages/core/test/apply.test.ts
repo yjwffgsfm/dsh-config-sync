@@ -7,7 +7,7 @@ import { applyPlan } from '../src/apply.ts'
 import { createFsProbe, pathExists, sha256 } from '../src/hash.ts'
 import { acquireLock, lockDirPath, lockOwnerPath } from '../src/lock.ts'
 import { createFileEntry, createManifest, serializeManifest } from '../src/manifest.ts'
-import { planApply, validateSyncPlan } from '../src/planner.ts'
+import { planApply, selectPlan, validateSyncPlan } from '../src/planner.ts'
 import { readRepoManifest, readSnapshot, writeSnapshot } from '../src/repo.ts'
 import { rollbackJournal } from '../src/rollback.ts'
 import { listJournalSummaries, pruneHistory, readJournal, readLocalState, stateFilePath, writeJournal } from '../src/state.ts'
@@ -663,5 +663,65 @@ test('applyPlan refuses unsupported full-migration plans even when blockers are 
     assert.equal(await pathExists(join(f.root, 'a.txt')), false)
   } finally {
     await rm(f.base, { recursive: true, force: true })
+  }
+})
+
+test('applyPlan refuses a selected profile link when its local plugin locale files are not selected', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-apply-linked-'))
+  const dshHome = join(base, 'dshHome')
+  const profileRoot = join(base, 'profileRoot')
+  const stateDir = join(base, 'state')
+  await mkdir(dshHome, { recursive: true })
+  await mkdir(profileRoot, { recursive: true })
+  const roots: RootMapping[] = [
+    { id: 'dshHome', path: dshHome, confirmed: true },
+    { id: 'profileRoot', path: profileRoot, confirmed: true },
+  ]
+  try {
+    const snapshot = makeSnapshot('snap-linked', [
+      {
+        rootId: 'profileRoot', group: 'profile', relativePath: 'package.json',
+        content: JSON.stringify({ dependencies: { '@scope/demo': 'link:../../local-plugin-sources/@scope/demo' } }),
+      },
+      {
+        rootId: 'dshHome', group: 'local-plugins', relativePath: 'local-plugin-sources/@scope/demo/package.json',
+        content: JSON.stringify({ name: '@scope/demo', exports: { './locale/*.json': './locale/*.json' } }),
+      },
+      {
+        rootId: 'dshHome', group: 'local-plugins', relativePath: 'local-plugin-sources/@scope/demo/locale/en.json',
+        content: '{"meta":{"title":"Demo"}}',
+      },
+      {
+        rootId: 'dshHome', group: 'local-plugins', relativePath: 'local-plugin-sources/@scope/demo/dist/index.js',
+        content: 'export {}\n',
+      },
+    ], 'config-and-plugins')
+    await writeSnapshot(join(base, 'repo'), snapshot.manifest, snapshot.blobs)
+    const read = await readSnapshot(join(base, 'repo'))
+    const plan = await planApply({
+      manifest: read.manifest, roots, probe: createFsProbe(), state: await readLocalState(stateDir), planId: 'plan-linked',
+    })
+
+    const partial = selectPlan(plan, read.manifest, plan.entries
+      .filter((entry) => !entry.relativePath.endsWith('/locale/en.json'))
+      .map((entry) => entry.id))
+    const blocked = await applyPlan({
+      plan: partial.plan, manifest: partial.manifest, roots, blobs: read.blobs, stateDir,
+    })
+    assert.equal(blocked.ok, false)
+    assert.match(blocked.error ?? '', /LINKED_PLUGIN_INCOMPLETE/)
+    assert.equal(await pathExists(join(profileRoot, 'package.json')), false)
+    assert.equal(await pathExists(join(dshHome, 'local-plugin-sources', '@scope', 'demo', 'locale', 'en.json')), false)
+
+    const complete = await applyPlan({
+      plan, manifest: read.manifest, roots, blobs: read.blobs, stateDir,
+    })
+    assert.equal(complete.ok, true)
+    assert.equal(await readFile(join(profileRoot, 'package.json'), 'utf8'), JSON.stringify({
+      dependencies: { '@scope/demo': 'link:../../local-plugin-sources/@scope/demo' },
+    }))
+    assert.equal(await readFile(join(dshHome, 'local-plugin-sources', '@scope', 'demo', 'locale', 'en.json'), 'utf8'), '{"meta":{"title":"Demo"}}')
+  } finally {
+    await rm(base, { recursive: true, force: true })
   }
 })
