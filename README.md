@@ -1,6 +1,6 @@
 # dsh-config-sync
 
-DeepSeek Harness 配置与插件迁移插件：抓取可读快照、生成并审阅计划、事务化应用、校验、Git 同步与回滚。仓库根目录就是可安装的 DSH bundle `@dsh-config-sync/dsh-plugin`。
+DeepSeek Harness 配置与插件迁移插件（当前版本 `1.0.0`）：抓取可读快照、生成并审阅计划、事务化应用、校验、Git 同步与回滚。仓库根目录就是可安装的 DSH bundle `@dsh-config-sync/dsh-plugin`。
 
 ## 目录
 
@@ -67,10 +67,10 @@ sync.lock/owner.json         独占锁与持有者
 
 仓库根目录即 DSH bundle：`package.json` 声明 `dsh.bundle.patch: ./cordis.patch.yml`、`dsh.client.platform: web`、`exports['./client']: ./dist/client.js`。在 DSH 插件管理粘贴 `https://github.com/yjwffgsfm/dsh-config-sync` 或选择本地仓库根目录安装；随后在面板设置中填写快照仓库目录 `repoPath`。
 
-- 面板含「快照」「同步」「历史」「恢复」「设置」五个标签。快照页选择同步范围并抓取；同步页查看 Git 状态并推送/拉取/先拉取再推送/强制推送；历史页列出事务、执行校验与回滚（含强制覆盖勾选确认）；恢复页生成并审阅计划、勾选文件后执行；设置页保存本机路径、自动覆盖与 GitHub 配置。
+- 面板含「快照」「同步」「恢复」「设置」四个标签。快照页选择同步范围并抓取；同步页查看 Git 状态并推送/拉取/先拉取再推送/强制推送；恢复页生成并审阅计划、勾选文件后执行；设置页保存本机路径、自动覆盖与 GitHub 配置。
 - 强制推送需在确认弹窗中再次确认。刷新或重新加载后，插件/数据勾选恢复为当前扫描结果，不保留过期白名单。
 - `/dsh-config-sync/settings` 通过 `configEditor.edit()` 合并保存配置；不会直接改写活动 profile 的 `cordis.patch.yml`。保存后插件可能重新加载。
-- 事务与回滚在面板「历史」页或 CLI/Host 路由 `/journals`、`/verify`、`/rollback` 使用；面板同时展示上次 apply 结果、校验清单与安装结果。
+- 事务校验与回滚通过 CLI 或 Host 路由 `/journals`、`/verify`、`/rollback` 使用；面板展示上次 apply 结果、校验清单与安装结果，不包含历史标签页。
 - `config-and-plugins` 模式下，选中了 `profile` 或 `local-plugins` 的非阻塞条目（包括 `unchanged`）时，apply 后都会运行依赖安装，因此安装失败后可重新生成并执行计划重试。安装失败不影响已写文件的事务结果，错误会单独返回。
 
 ## 同步范围与安全策略
@@ -101,7 +101,7 @@ sync.lock/owner.json         独占锁与持有者
 - 不同步会话、附件、工作区文件/登记表、数据库、可执行运行时；不生成删除计划；`full-migration` 不支持。
 - 快照仓库按整代目录切换，但目录 fsync 在部分平台/文件系统上为尽力而为（错误被吞掉）；在完全不支持目录同步的介质上仍有电源故障风险。
 - 历史清理保留上限为 50 条已结束事务；活跃/损坏 journal 及其备份不自动删除。
-- 面板历史页展示最近 30 条 journal（`/journals` 上限）；更早保留记录通过 CLI/API 获取。
+- 面板不展示事务历史；历史查询与回滚使用 CLI 或 Host 路由。
 - 不包含 WebDAV/云同步；Git 同步依赖本机 `git` 与可访问远端。
 - 验收时使用 Edge 无头真实浏览器完成渲染/交互检查，并在本机真实 profile 核对了 junction、bundle 条目与 fiber active；`pnpm test` 本身不启动浏览器，不覆盖双机与 macOS/Linux 实机。
 

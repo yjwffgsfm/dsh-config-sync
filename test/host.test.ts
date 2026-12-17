@@ -120,7 +120,7 @@ test('status route requires an owner peer', async () => {
     const body = JSON.parse(accepted.body)
     assert.equal(body.ok, true)
     assert.equal(body.stateDir, configState.stateDir)
-    assert.equal(body.engineVersion, '0.1.0')
+    assert.equal(body.engineVersion, '1.0.0')
   } finally {
     await rm(base, { recursive: true, force: true })
   }

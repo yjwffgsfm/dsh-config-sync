@@ -25,7 +25,7 @@ test('createFileEntry builds a stable id and canonical path', () => {
 
 test('createManifest sorts deterministically and derives rootsUsed', () => {
   const manifest = createManifest({
-    engineVersion: '0.1.0',
+    engineVersion: '1.0.0',
     sourceMachineId: 'machine-a',
     snapshotId: 'snap-1',
     createdAt: '2026-12-15T00:00:00.000Z',
@@ -55,7 +55,7 @@ test('createManifest sorts deterministically and derives rootsUsed', () => {
 
 test('manifest serializes, parses and validates as a round trip', () => {
   const manifest = createManifest({
-    engineVersion: '0.1.0',
+    engineVersion: '1.0.0',
     sourceMachineId: 'machine-a',
     snapshotId: 'snap-1',
     createdAt: '2026-12-15T00:00:00.000Z',
@@ -75,7 +75,7 @@ test('manifest serializes, parses and validates as a round trip', () => {
 
 test('createManifest rejects duplicate target paths across groups', () => {
   assert.throws(() => createManifest({
-    engineVersion: '0.1.0',
+    engineVersion: '1.0.0',
     sourceMachineId: 'machine-a',
     snapshotId: 'snap-1',
     createdAt: '2026-12-15T00:00:00.000Z',
@@ -96,7 +96,7 @@ test('createManifest rejects duplicate target paths across groups', () => {
 test('validateManifest reports malformed fields without throwing', () => {
   const base = {
     schemaVersion: 1,
-    engineVersion: '0.1.0',
+    engineVersion: '1.0.0',
     sourceMachineId: 'machine-a',
     snapshotId: 'snap-1',
     createdAt: '2026-12-15T00:00:00.000Z',

@@ -372,8 +372,6 @@ function ConfigSyncPage(props) {
   });
   const [planEnvelope, setPlanEnvelope] = useState(null);
   const [gitStatus, setGitStatus] = useState(null);
-  const [journals, setJournals] = useState([]);
-  const [verifyReports, setVerifyReports] = useState({});
   const [tab, setTab] = useState("snapshot");
   const [syncGroups, setSyncGroups] = useState(GROUPS.map((group) => group.id));
   const [selectedEntryIds, setSelectedEntryIds] = useState([]);
@@ -390,15 +388,12 @@ function ConfigSyncPage(props) {
   const [gitProgress, setGitProgress] = useState(null);
   const [applyResult, setApplyResult] = useState(null);
   const [forceConfirm, setForceConfirm] = useState(false);
-  const [rollbackTarget, setRollbackTarget] = useState(null);
-  const [rollbackForce, setRollbackForce] = useState(false);
   const repoConfigured = String(status?.repoPath ?? "").trim().length > 0;
   const load = useCallback(async () => {
-    const [statusResult, settingsResult, gitResult, journalsResult] = await Promise.allSettled([
+    const [statusResult, settingsResult, gitResult] = await Promise.allSettled([
       request("/dsh-config-sync/status"),
       request("/dsh-config-sync/settings"),
-      request("/dsh-config-sync/git/status"),
-      request("/dsh-config-sync/journals")
+      request("/dsh-config-sync/git/status")
     ]);
     if (statusResult.status === "rejected") throw statusResult.reason;
     const next = statusResult.value;
@@ -415,7 +410,6 @@ function ConfigSyncPage(props) {
     if (settingsResult.status === "rejected") throw settingsResult.reason;
     setSettings(settingsResult.value.settings);
     setGitStatus(gitResult.status === "fulfilled" ? gitResult.value : null);
-    setJournals(journalsResult.status === "fulfilled" && Array.isArray(journalsResult.value.journals) ? journalsResult.value.journals : []);
   }, []);
   useEffect(() => {
     void load().catch((failure) => setError(errorText(failure)));
@@ -582,27 +576,6 @@ function ConfigSyncPage(props) {
       }
     })();
   }, [load, t]);
-  const verifyJournal = useCallback((journalId) => {
-    void run(`verify-${journalId}`, async () => {
-      const report = await request("/dsh-config-sync/verify", {
-        method: "POST",
-        body: JSON.stringify({ journalId })
-      });
-      setVerifyReports((previous) => ({ ...previous, [journalId]: report }));
-      setNotice(report.ok ? t("\u6821\u9A8C\u901A\u8FC7", "Verification passed") : t("\u6821\u9A8C\u672A\u901A\u8FC7\uFF0C\u8BF7\u67E5\u770B\u62A5\u544A", "Verification failed; inspect the report"));
-    });
-  }, [run, t]);
-  const rollbackJournal = useCallback((journalId, force) => {
-    void run(`rollback-${journalId}`, async () => {
-      const result = await request("/dsh-config-sync/rollback", {
-        method: "POST",
-        body: JSON.stringify({ journalId, force })
-      });
-      if (result.ok) setNotice(`${t("\u5DF2\u56DE\u6EDA\u4E8B\u52A1", "Rolled back transaction")} ${journalId}`);
-      else setError(result.error ?? t("\u56DE\u6EDA\u5931\u8D25", "Rollback failed"));
-      await load();
-    });
-  }, [load, run, t]);
   if (status === null && error === "") {
     return h(
       "div",
@@ -729,7 +702,7 @@ function ConfigSyncPage(props) {
   const tabBar = h(
     "div",
     { className: "cs-tabs", role: "group", "aria-label": t("\u914D\u7F6E\u540C\u6B65\u89C6\u56FE", "Config sync views") },
-    ...[["snapshot", t("\u5FEB\u7167", "Snapshot")], ["sync", t("\u540C\u6B65", "Sync")], ["history", t("\u5386\u53F2", "History")], ["restore", t("\u6062\u590D", "Restore")], ["settings", t("\u8BBE\u7F6E", "Settings")]].map(([key, label]) => h("button", {
+    ...[["snapshot", t("\u5FEB\u7167", "Snapshot")], ["sync", t("\u540C\u6B65", "Sync")], ["restore", t("\u6062\u590D", "Restore")], ["settings", t("\u8BBE\u7F6E", "Settings")]].map(([key, label]) => h("button", {
       key,
       type: "button",
       className: `cs-tab${tab === key ? " active" : ""}`,
@@ -1156,77 +1129,6 @@ function ConfigSyncPage(props) {
       )
     )
   );
-  const historyRows = [];
-  for (const journal of journals) {
-    const report = verifyReports[journal.journalId];
-    historyRows.push(h(
-      "tr",
-      { key: journal.journalId },
-      h("td", { className: "cs-td" }, h("span", { className: "cs-mono" }, journal.journalId)),
-      h("td", { className: "cs-td" }, journal.state),
-      h("td", { className: "cs-td" }, journal.snapshotId),
-      h("td", { className: "cs-td" }, `${journal.committed}/${journal.records}`),
-      h("td", { className: "cs-td" }, formatTime(journal.startedAt, lang)),
-      h("td", { className: "cs-td" }, h(
-        "div",
-        { className: "cs-row" },
-        h("button", {
-          type: "button",
-          className: "cs-btn small",
-          disabled: busy !== null,
-          onClick: () => verifyJournal(journal.journalId)
-        }, busy === `verify-${journal.journalId}` ? t("\u6821\u9A8C\u4E2D\u2026", "Verifying\u2026") : t("\u6821\u9A8C", "Verify")),
-        h("button", {
-          type: "button",
-          className: "cs-btn small danger",
-          disabled: busy !== null || journal.state === "rolled-back",
-          onClick: () => {
-            setRollbackForce(false);
-            setRollbackTarget(journal);
-          }
-        }, t("\u56DE\u6EDA", "Rollback"))
-      ))
-    ));
-    if (report !== void 0) {
-      historyRows.push(h(
-        "tr",
-        { key: `${journal.journalId}-verify` },
-        h("td", { className: "cs-td", colSpan: 6 }, h(CheckList, { checks: report.checks ?? [] }))
-      ));
-    }
-  }
-  const historyView = h(
-    "div",
-    { className: "cs-stack" },
-    h(
-      "div",
-      { className: "cs-card" },
-      h(
-        "div",
-        { className: "cs-row" },
-        h("h2", { className: "cs-card-title cs-grow" }, t("\u4E8B\u52A1\u5386\u53F2", "Transaction history")),
-        h("button", { type: "button", className: "cs-btn", disabled: busy !== null, onClick: refresh }, t("\u5237\u65B0\u5386\u53F2", "Refresh history"))
-      ),
-      h("p", { className: "cs-hint" }, t(
-        "\u5DF2\u7ED3\u675F\u4E8B\u52A1\u4FDD\u7559\u6700\u8FD1 50 \u6761\uFF1B\u53EF\u76F4\u63A5\u6821\u9A8C\u6216\u56DE\u6EDA\u3002\u56DE\u6EDA\u9ED8\u8BA4\u62E6\u622A\u5916\u90E8\u4FEE\u6539\uFF0C\u52FE\u9009\u5F3A\u5236\u540E\u624D\u8986\u76D6\u3002",
-        "The latest 50 terminal transactions are retained; verify or roll back directly. External modifications are blocked unless force is checked."
-      )),
-      journals.length === 0 ? h("p", { className: "cs-hint" }, t("\u8FD8\u6CA1\u6709\u4E8B\u52A1\u8BB0\u5F55\u3002", "No transactions yet.")) : h(
-        "div",
-        { className: "cs-scroll" },
-        h(
-          "table",
-          { className: "cs-table" },
-          h("thead", null, h(
-            "tr",
-            null,
-            ...[[t("\u4E8B\u52A1", "Journal")], [t("\u72B6\u6001", "State")], [t("\u5FEB\u7167", "Snapshot")], [t("\u8BB0\u5F55", "Records")], [t("\u65F6\u95F4", "Started")], [t("\u64CD\u4F5C", "Actions")]].map(([label]) => h("th", { key: label, scope: "col", className: "cs-th" }, label))
-          )),
-          h("tbody", null, ...historyRows)
-        )
-      )
-    )
-  );
   const conflictDialog = gitConflict === null ? null : h(Dialog, {
     title: t("\u63A8\u9001\u51B2\u7A81", "Push conflict"),
     actions: h("button", { type: "button", className: "cs-btn primary", onClick: () => setGitConflict(null) }, t("\u77E5\u9053\u4E86", "OK"))
@@ -1250,36 +1152,6 @@ function ConfigSyncPage(props) {
     { style: { margin: 0, fontSize: "13px", lineHeight: "20px" } },
     t("\u5F3A\u5236\u63A8\u9001\u4F1A\u7528\u672C\u5730\u5FEB\u7167\u5386\u53F2\u8986\u76D6\u8FDC\u7AEF\u5206\u652F\uFF0C\u53EF\u80FD\u4E22\u5931\u8FDC\u7AEF\u63D0\u4EA4\uFF0C\u4E14\u65E0\u6CD5\u5728\u63D2\u4EF6\u5185\u64A4\u9500\u3002", "Force push overwrites the remote branch history with the local snapshot history, may discard remote commits, and cannot be undone in this plugin.")
   ));
-  const rollbackDialog = rollbackTarget === null ? null : h(
-    Dialog,
-    {
-      title: t("\u786E\u8BA4\u56DE\u6EDA\u4E8B\u52A1", "Confirm rollback"),
-      actions: [
-        h("button", { key: "cancel", type: "button", className: "cs-btn", onClick: () => setRollbackTarget(null) }, t("\u53D6\u6D88", "Cancel")),
-        h("button", {
-          key: "rollback",
-          type: "button",
-          className: "cs-btn danger",
-          onClick: () => {
-            const journalId = rollbackTarget.journalId;
-            setRollbackTarget(null);
-            rollbackJournal(journalId, rollbackForce);
-          }
-        }, t("\u786E\u8BA4\u56DE\u6EDA", "Rollback"))
-      ]
-    },
-    h("p", { style: { margin: 0, fontSize: "13px", lineHeight: "20px" } }, `${t("\u4E8B\u52A1", "Transaction")} ${rollbackTarget.journalId}`),
-    h(
-      "label",
-      { className: "cs-check-line" },
-      h("input", {
-        type: "checkbox",
-        checked: rollbackForce,
-        onChange: (event) => setRollbackForce(event.target.checked)
-      }),
-      h("span", null, t("\u5F3A\u5236\u8986\u76D6 apply \u540E\u88AB\u5916\u90E8\u4FEE\u6539\u7684\u6587\u4EF6", "Force overwrite files modified externally after apply"))
-    )
-  );
   return h(
     "div",
     { className: "cs-page", "aria-busy": busy !== null },
@@ -1288,12 +1160,10 @@ function ConfigSyncPage(props) {
     tabBar,
     conflictDialog,
     forceDialog,
-    rollbackDialog,
     h(
       "div",
       { className: "cs-body" },
       tab === "snapshot" ? summary : null,
-      tab === "history" ? historyView : null,
       tab === "restore" ? planView : null,
       tab === "sync" ? syncView : null,
       tab === "settings" ? settingsView : null

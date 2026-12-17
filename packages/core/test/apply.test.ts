@@ -44,7 +44,7 @@ function makeSnapshot(snapshotId: string, files: readonly InputFile[], mode: Syn
   }
   return {
     manifest: createManifest({
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId,
       createdAt: '2026-12-15T00:00:00.000Z',

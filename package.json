@@ -1,6 +1,6 @@
 {
   "name": "@dsh-config-sync/dsh-plugin",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "DeepSeek Harness configuration sync with path-root mapping, reviewed plans, transactional apply and rollback.",

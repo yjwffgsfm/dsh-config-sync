@@ -64,7 +64,7 @@ test('scanConfig captures allow-listed config files and skips denied paths', asy
     const result = await scanConfig({
       roots: f.roots,
       policy: DEFAULT_SYNC_POLICY,
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId: 'snap-scan-1',
       createdAt: '2026-12-15T00:00:00.000Z',
@@ -107,7 +107,7 @@ test('scanConfig reports mapping failures even for optional sources', async () =
     const result = await scanConfig({
       roots: f.roots,
       policy,
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId: 'snap-scan-optional',
     })
@@ -143,7 +143,7 @@ test('scanConfig rejects a source reached through a symlinked parent outside the
     const result = await scanConfig({
       roots: f.roots,
       policy,
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId: 'snap-scan-link',
     })
@@ -184,7 +184,7 @@ test('scanConfig skips likely secrets and credential files', async () => {
     const result = await scanConfig({
       roots: f.roots,
       policy,
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId: 'snap-scan-2',
     })
@@ -231,7 +231,7 @@ test('scanConfig captures plugin data, plugin settings and linked local plugins'
     const result = await scanConfig({
       roots: f.roots,
       policy: DEFAULT_SYNC_POLICY,
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId: 'snap-plugin-migration',
     })
@@ -286,7 +286,7 @@ test('scanConfig rejects linked directories that are not the declared plugin pac
     const result = await scanConfig({
       roots: f.roots,
       policy: DEFAULT_SYNC_POLICY,
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId: 'snap-bad-link',
     })
@@ -319,7 +319,7 @@ test('scanConfig applies maxFileBytes only when explicitly configured', async ()
     const limited = await scanConfig({
       roots: f.roots,
       policy: { ...base, maxFileBytes: 5 },
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId: 'snap-limit-set',
     })
@@ -329,7 +329,7 @@ test('scanConfig applies maxFileBytes only when explicitly configured', async ()
     const unlimited = await scanConfig({
       roots: f.roots,
       policy: base,
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId: 'snap-limit-unset',
     })
@@ -358,7 +358,7 @@ test('scanConfig skips symlinked files when the platform allows creating them', 
     const result = await scanConfig({
       roots: f.roots,
       policy: DEFAULT_SYNC_POLICY,
-      engineVersion: '0.1.0',
+      engineVersion: '1.0.0',
       sourceMachineId: 'machine-a',
       snapshotId: 'snap-scan-3',
     })

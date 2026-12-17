@@ -11,7 +11,7 @@ Handled by default: profile config and dependencies (`package.json`, `pnpm-lock.
 1. Save the local snapshot repository directory `repoPath` in the Settings tab.
 2. Capture the current configuration from the Snapshot tab.
 3. Review the generated plan (unresolved conflicts or blockers are still saved, but prevent apply).
-4. Apply the reviewed selection, inspect verification and `pnpm install` output; use the History tab to verify or roll back transactions. Force push and rollback require confirmation dialogs.
+4. Apply the reviewed selection and inspect verification and `pnpm install` output; verify or roll back transactions through the CLI or Host routes. Force push requires a confirmation dialog.
 
 ## Limitations
 

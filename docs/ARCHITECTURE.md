@@ -89,7 +89,7 @@ repo/
 - Host 入口 `apply(ctx, config)`：`ctx.inject(['webServer'])` 中注册 14 条 `/dsh-config-sync/*` exact 路由，声明 `auth:'required'`，检查同源、`Sec-Fetch-Site`、`peer.principal.kind==='owner'` 与连接中止信号。
 - 路由：status、journals、settings(GET/POST)、capture、plan、apply、verify、rollback、git/status、git/push、git/pull、git/pull-push、git/pull-merge、git/force-push。body 上限默认 64 KiB（apply 1 MiB），非法 JSON/字段 400，超限 413，不支持方法 405（含原型链名称）。
 - capture 与所有 Git 写路由使用同一 stateDir 目录锁；`/git/pull-push` 在 core 中共享一次提交与 fetch/merge，避免重复 init/commit。
-- UI 只 `require('react')`，通过 `ctx.slots.inject('main'/'sidebar.panellist')` 成对注册并清理。当前五标签：快照、同步、历史、恢复、设置；历史页调用 `/journals`、`/verify`、`/rollback`，支持回滚二次确认和强制覆盖勾选。语言取自 locale snapshot `active`，兜底浏览器语言；所有内容经 React 文本节点渲染。
+- UI 只 `require('react')`，通过 `ctx.slots.inject('main'/'sidebar.panellist')` 成对注册并清理。当前四标签：快照、同步、恢复、设置；事务校验与回滚由 CLI 或 Host 路由 `/journals`、`/verify`、`/rollback` 提供，面板不展示历史标签页。语言取自 locale snapshot `active`，兜底浏览器语言；所有内容经 React 文本节点渲染。
 - UI 关键行为：加载时重置插件/数据选择为当前 scope，避免过期白名单；计划选择使用 Set 计算；仅构造当前标签视图；强制推送弹确认框；Git 错误同时显示在全局提示与进度区；上次 apply 结果展示校验与安装输出。
 
 ## 8. 能力边界

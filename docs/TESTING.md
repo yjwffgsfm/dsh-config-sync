@@ -36,7 +36,7 @@ pnpm test
 
 ## 真实浏览器与真实 Profile 验收
 
-- Edge 无头渲染验收：用真实 React 18 UMD 加载构建后的 `dist/client.js`，模拟 `/dsh-config-sync/*` 响应，校验五标签初始渲染、历史列表、校验报告、回滚确认/取消、计划预览冲突禁用、强制推送确认、设置表单值，并收集页面异常与 console error（全部通过，产生 `dsh-ui-browser.png` 截图）。
+- Edge 无头渲染验收：用真实 React 18 UMD 加载构建后的 `dist/client.js`，模拟 `/dsh-config-sync/*` 响应，校验四标签初始渲染、无历史标签、无 `/journals`/`/verify`/`/rollback` 请求、范围展示、计划预览冲突禁用、强制推送确认、设置表单值，并收集页面异常与 console error（全部通过，产生 `dsh-ui-browser.png` 截图）。
 - 真实 profile 验收：`desktop` profile 的 `node_modules/@dsh-config-sync/dsh-plugin` junction 指向仓库根目录；`cordis.patch.yml` 中 `dsh-config-sync` 条目 `disabled: false`；运行中 DSH 插件列表显示 `include:dsh-config-sync` 为 `enabled: true, fiberPhase: active`。Host 在运行中进程里的新 bundle 需要下次插件重载或重启 DSH 后加载。
 
 ## 常见问题
