@@ -394,23 +394,28 @@ function ConfigSyncPage(props: { ctx: any }): any {
       setGitConflict(null)
       setPullBlocked(null)
       setMoreActionsOpen(false)
+      const progressStep = (activeZh: string, activeEn: string, doneZh: string, doneEn: string) => ({
+        label: t(activeZh, activeEn),
+        doneLabel: t(doneZh, doneEn),
+        status: 'active' as const,
+      })
       const initial = action === 'pull-push'
-        ? t('正在拉取远端并合并历史…', 'Fetching remote and merging history…')
+        ? progressStep('正在拉取远端并合并历史…', 'Fetching remote and merging history…', '已拉取远端并合并历史', 'Fetched remote and merged history')
         : action === 'push'
-          ? t('正在提交本地快照并推送到 GitHub…', 'Committing the local snapshot and pushing to GitHub…')
+          ? progressStep('正在提交本地快照并推送到 GitHub…', 'Committing the local snapshot and pushing to GitHub…', '已提交本地快照并推送到 GitHub', 'Committed the local snapshot and pushed to GitHub')
           : action === 'pull'
-            ? t('正在从 GitHub 拉取…', 'Pulling from GitHub…')
+            ? progressStep('正在从 GitHub 拉取…', 'Pulling from GitHub…', '已从 GitHub 拉取', 'Pulled from GitHub')
             : action === 'replace-local'
-              ? t('正在用远端快照替换本地…', 'Replacing the local snapshot with the remote snapshot…')
-              : t('正在提交本地快照并强制推送到 GitHub…', 'Committing the local snapshot and force pushing to GitHub…')
-      setGitProgress({ steps: [{ label: initial, status: 'active' }] })
+              ? progressStep('正在用远端快照替换本地…', 'Replacing the local snapshot with the remote snapshot…', '已用远端快照替换本地', 'Replaced the local snapshot with the remote snapshot')
+              : progressStep('正在提交本地快照并强制推送到 GitHub…', 'Committing the local snapshot and force pushing to GitHub…', '已提交本地快照并强制推送到 GitHub', 'Committed the local snapshot and force pushed to GitHub')
+      setGitProgress({ steps: [initial] })
       try {
         let result: any
         if (action === 'pull-push') {
           await request('/dsh-config-sync/git/pull-merge', { method: 'POST', body: '{}' })
           setGitProgress({ steps: [
-            { label: initial, status: 'done' },
-            { label: t('正在推送到 GitHub…', 'Pushing to GitHub…'), status: 'active' },
+            { ...initial, status: 'done' },
+            progressStep('正在推送到 GitHub…', 'Pushing to GitHub…', '已推送到 GitHub', 'Pushed to GitHub'),
           ] })
           await request('/dsh-config-sync/git/push', { method: 'POST', body: '{}' })
         } else {
@@ -716,7 +721,7 @@ function ConfigSyncPage(props: { ctx: any }): any {
       step.status === 'active'
         ? h('span', { className: 'cs-spinner', 'aria-hidden': true })
         : h('span', { style: { color: step.status === 'done' ? 'var(--dsw-alias-state-success-primary)' : step.status === 'error' ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)' } }, step.status === 'done' ? '✓' : step.status === 'error' ? '✕' : '·'),
-      h('span', { style: { color: step.status === 'pending' ? 'var(--dsw-alias-label-secondary)' : 'var(--dsw-alias-label-primary)' } }, step.label))),
+      h('span', { style: { color: step.status === 'pending' ? 'var(--dsw-alias-label-secondary)' : 'var(--dsw-alias-label-primary)' } }, step.status === 'done' && step.doneLabel ? step.doneLabel : step.label))),
     gitProgress.error ? h('div', { style: { color: 'var(--dsw-alias-state-error-primary)', lineHeight: '18px' } }, gitProgress.error) : null)
   const gitReady = busy === null && repoConfigured && settings.remoteUrl.trim().length > 0
   const relation = gitStatus?.relation

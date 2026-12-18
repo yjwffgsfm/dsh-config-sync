@@ -1,6 +1,6 @@
 {
   "name": "@yjwffgsfm/dsh-config-sync",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "description": "DeepSeek Harness configuration sync with path-root mapping, reviewed plans, transactional apply and rollback.",
   "repository": {

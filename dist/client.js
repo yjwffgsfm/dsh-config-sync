@@ -565,15 +565,20 @@ function ConfigSyncPage(props) {
       setGitConflict(null);
       setPullBlocked(null);
       setMoreActionsOpen(false);
-      const initial = action === "pull-push" ? t("\u6B63\u5728\u62C9\u53D6\u8FDC\u7AEF\u5E76\u5408\u5E76\u5386\u53F2\u2026", "Fetching remote and merging history\u2026") : action === "push" ? t("\u6B63\u5728\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u63A8\u9001\u5230 GitHub\u2026", "Committing the local snapshot and pushing to GitHub\u2026") : action === "pull" ? t("\u6B63\u5728\u4ECE GitHub \u62C9\u53D6\u2026", "Pulling from GitHub\u2026") : action === "replace-local" ? t("\u6B63\u5728\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730\u2026", "Replacing the local snapshot with the remote snapshot\u2026") : t("\u6B63\u5728\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u5F3A\u5236\u63A8\u9001\u5230 GitHub\u2026", "Committing the local snapshot and force pushing to GitHub\u2026");
-      setGitProgress({ steps: [{ label: initial, status: "active" }] });
+      const progressStep = (activeZh, activeEn, doneZh, doneEn) => ({
+        label: t(activeZh, activeEn),
+        doneLabel: t(doneZh, doneEn),
+        status: "active"
+      });
+      const initial = action === "pull-push" ? progressStep("\u6B63\u5728\u62C9\u53D6\u8FDC\u7AEF\u5E76\u5408\u5E76\u5386\u53F2\u2026", "Fetching remote and merging history\u2026", "\u5DF2\u62C9\u53D6\u8FDC\u7AEF\u5E76\u5408\u5E76\u5386\u53F2", "Fetched remote and merged history") : action === "push" ? progressStep("\u6B63\u5728\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u63A8\u9001\u5230 GitHub\u2026", "Committing the local snapshot and pushing to GitHub\u2026", "\u5DF2\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u63A8\u9001\u5230 GitHub", "Committed the local snapshot and pushed to GitHub") : action === "pull" ? progressStep("\u6B63\u5728\u4ECE GitHub \u62C9\u53D6\u2026", "Pulling from GitHub\u2026", "\u5DF2\u4ECE GitHub \u62C9\u53D6", "Pulled from GitHub") : action === "replace-local" ? progressStep("\u6B63\u5728\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730\u2026", "Replacing the local snapshot with the remote snapshot\u2026", "\u5DF2\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730", "Replaced the local snapshot with the remote snapshot") : progressStep("\u6B63\u5728\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u5F3A\u5236\u63A8\u9001\u5230 GitHub\u2026", "Committing the local snapshot and force pushing to GitHub\u2026", "\u5DF2\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u5F3A\u5236\u63A8\u9001\u5230 GitHub", "Committed the local snapshot and force pushed to GitHub");
+      setGitProgress({ steps: [initial] });
       try {
         let result;
         if (action === "pull-push") {
           await request("/dsh-config-sync/git/pull-merge", { method: "POST", body: "{}" });
           setGitProgress({ steps: [
-            { label: initial, status: "done" },
-            { label: t("\u6B63\u5728\u63A8\u9001\u5230 GitHub\u2026", "Pushing to GitHub\u2026"), status: "active" }
+            { ...initial, status: "done" },
+            progressStep("\u6B63\u5728\u63A8\u9001\u5230 GitHub\u2026", "Pushing to GitHub\u2026", "\u5DF2\u63A8\u9001\u5230 GitHub", "Pushed to GitHub")
           ] });
           await request("/dsh-config-sync/git/push", { method: "POST", body: "{}" });
         } else {
@@ -991,7 +996,7 @@ function ConfigSyncPage(props) {
       "div",
       { key: `${index}-${step.label}`, className: "cs-progress-row" },
       step.status === "active" ? h("span", { className: "cs-spinner", "aria-hidden": true }) : h("span", { style: { color: step.status === "done" ? "var(--dsw-alias-state-success-primary)" : step.status === "error" ? "var(--dsw-alias-state-error-primary)" : "var(--dsw-alias-label-secondary)" } }, step.status === "done" ? "\u2713" : step.status === "error" ? "\u2715" : "\xB7"),
-      h("span", { style: { color: step.status === "pending" ? "var(--dsw-alias-label-secondary)" : "var(--dsw-alias-label-primary)" } }, step.label)
+      h("span", { style: { color: step.status === "pending" ? "var(--dsw-alias-label-secondary)" : "var(--dsw-alias-label-primary)" } }, step.status === "done" && step.doneLabel ? step.doneLabel : step.label)
     )),
     gitProgress.error ? h("div", { style: { color: "var(--dsw-alias-state-error-primary)", lineHeight: "18px" } }, gitProgress.error) : null
   );
