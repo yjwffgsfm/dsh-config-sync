@@ -3,10 +3,11 @@ import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
-  DEFAULT_SYNC_POLICY, DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS, ENGINE_VERSION, GitConflictError, LockError, acquireLock,
+  DEFAULT_SYNC_POLICY, DEFAULT_PLUGIN_DATA_SKIP_SEGMENTS, ENGINE_VERSION, GitConflictError, GitPullBlockedError, LockError, acquireLock,
   applyPlan, createFsProbe, forcePushSnapshot, getGitSyncStatus, installProfileDependencies, isErrno, isPluginDataConfigFile,
   listJournalSummaries, lockDirPath, normalizeGitRemoteUrl, pathExists, planApply, preflightPlan, preparePullThenPushSnapshot,
   pullSnapshotFromGit, pullThenPushSnapshot, pushSnapshotToGit, readLocalState, readRepoManifest, readSnapshot, readStoredPlan,
+  replaceLocalSnapshotFromGit,
   rollbackJournal, sanitizeSshKeyPath, scanConfig, selectPlan, validateGitBranch, verifyJournalFiles, writeSnapshot,
   writeStoredPlan, type ApplyResult, type InstallResult, type JournalSummary, type PlanIssue, type RollbackResult,
   type RootMapping, type SyncManifest, type SyncPlan, type VerifyReport,
@@ -74,6 +75,11 @@ const failureMessage = (error: unknown): string => (error instanceof Error ? err
 
 function friendlyGitError(error: unknown, action: GitAction): string {
   const message = failureMessage(error)
+  if (error instanceof GitPullBlockedError) {
+    return error.relation === 'unrelated'
+      ? '本地快照与远端没有共同历史，无法快进。未改动本地仓库；可选择用远端快照替换本地。'
+      : '本地快照与远端历史已分叉，无法快进。未改动本地仓库；可选择用远端快照替换本地。'
+  }
   if (error instanceof GitConflictError || /(non-fast-forward|fetch first|\[rejected\]|Updates were rejected|stale info)/i.test(message)) {
     return '远端仓库有新的提交，和本地快照历史冲突。请使用「先拉取再推送」或「强制推送」。'
   }
@@ -84,6 +90,7 @@ function friendlyGitError(error: unknown, action: GitAction): string {
     [/Could not read from remote repository/i, '连接 GitHub 仓库失败，请检查地址、网络和访问权限。'],
     [/Local snapshot repository has uncommitted changes/i, '本地快照仓库有未提交的改动，请先推送或清理。'],
     [/Remote branch does not exist/i, '远端分支不存在，请检查分支和 GitHub 仓库。'],
+    [/(Not possible to fast-forward|divergent branches|have diverged)/i, '远端和本地快照历史已分叉，无法快进。未改动本地仓库；请使用「用远端快照替换本地」。'],
     [/Current branch is .* but configured branch/i, '本地当前分支和设置里的分支不一致，请检查分支设置。'],
     [/inside another Git repository/i, '快照仓库目录位于另一个 Git 仓库内部，请改选独立目录。'],
     [/embedded credentials/i, 'Git 地址中不要内嵌账号或密码，请改用凭据管理器或 SSH。'],
@@ -176,6 +183,15 @@ export class ConfigSyncService {
       try {
         return await task()
       } catch (error) {
+        if (error instanceof GitPullBlockedError) {
+          throw new HttpError(409, friendlyGitError(error, action), 'GIT_PULL_BLOCKED', {
+            relation: error.relation,
+            localCommit: error.localCommit.slice(0, 12),
+            remoteCommit: error.remoteCommit.slice(0, 12),
+            localOnly: error.localOnly,
+            remoteOnly: error.remoteOnly,
+          })
+        }
         const code = action === 'push' && error instanceof GitConflictError ? 'GIT_CONFLICT' : undefined
         throw new HttpError(409, friendlyGitError(error, action), code)
       }
@@ -343,6 +359,10 @@ export class ConfigSyncService {
     const config = this.resolve()
     return this.gitOperation(config, 'git-pull', 'pull', () => pullSnapshotFromGit(this.gitConfig(config)))
   }
+  async gitReplaceLocal(): Promise<unknown> {
+    const config = this.resolve()
+    return this.gitOperation(config, 'git-replace-local', 'pull', () => replaceLocalSnapshotFromGit(this.gitConfig(config)))
+  }
   async gitPullThenPush(): Promise<unknown> {
     const config = this.resolve()
     return this.gitOperation(config, 'git-pull-push', 'pull-push', () => pullThenPushSnapshot(this.gitConfig(config)))
@@ -378,7 +398,7 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 }
 
 class HttpError extends Error {
-  constructor(readonly status: number, message: string, readonly code?: string) {
+  constructor(readonly status: number, message: string, readonly code?: string, readonly details?: Readonly<Record<string, unknown>>) {
     super(message)
     this.name = 'HttpError'
   }
@@ -442,6 +462,7 @@ function guardedHandler(handler: (req: IncomingMessage, res: ServerResponse) => 
       sendJson(res, error instanceof HttpError ? error.status : 500, {
         ok: false, error: failureMessage(error),
         ...(error instanceof HttpError && error.code !== undefined ? { code: error.code } : {}),
+        ...(error instanceof HttpError && error.details !== undefined ? { details: error.details } : {}),
       })
     }
   }
@@ -517,6 +538,7 @@ export function createConfigSyncRoutes(ctx: PluginCtxLike, service: ConfigSyncSe
     get('/dsh-config-sync/git/status', () => service.gitStatus()),
     post('/dsh-config-sync/git/push', () => service.gitPush()),
     post('/dsh-config-sync/git/pull', () => service.gitPull()),
+    post('/dsh-config-sync/git/replace-local', () => service.gitReplaceLocal()),
     post('/dsh-config-sync/git/pull-push', () => service.gitPullThenPush()),
     post('/dsh-config-sync/git/pull-merge', () => service.gitPullMerge()),
     post('/dsh-config-sync/git/force-push', () => service.gitForcePush()),

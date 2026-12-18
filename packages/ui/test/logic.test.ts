@@ -7,6 +7,8 @@ import {
   issueTargetText,
   langFromLocaleId,
   localeIdOf,
+  planActionLabel,
+  planGroupLabel,
   type PlanGateLike,
 } from '../src/logic.ts'
 
@@ -70,4 +72,36 @@ test('capture warnings are localized for Chinese and keep original text for Engl
   assert.equal(issueTargetText('local-plugins|dshHome|local-plugin-sources/demo', 'zh'), '本地源码插件（DSH 配置根）：local-plugin-sources/demo')
   assert.equal(issueCodeLabel('DENIED_PATH', 'en'), 'DENIED_PATH')
   assert.equal(issueMessageText('DENIED_PATH', 'segment "node_modules" is on the denylist', 'en'), 'segment "node_modules" is on the denylist')
+})
+
+test('restore plan actions and groups use localized display labels without changing unknown values', () => {
+  const actions: ReadonlyArray<readonly [string, string, string]> = [
+    ['create', '新增', 'Create'],
+    ['update', '更新', 'Update'],
+    ['unchanged', '未变化', 'Unchanged'],
+    ['delete', '删除', 'Delete'],
+    ['conflict', '冲突', 'Conflict'],
+    ['blocked', '阻塞', 'Blocked'],
+  ]
+  for (const [action, zh, en] of actions) {
+    assert.equal(planActionLabel(action, 'zh'), zh)
+    assert.equal(planActionLabel(action, 'en'), en)
+  }
+  assert.equal(planActionLabel('custom-action', 'zh'), 'custom-action')
+
+  const groups: ReadonlyArray<readonly [string, string, string]> = [
+    ['profile', 'Profile 配置', 'Profile'],
+    ['local-plugins', '本地源码插件', 'Local plugins'],
+    ['plugin-settings', '插件设置', 'Plugin settings'],
+    ['plugin-data', '插件数据', 'Plugin data'],
+    ['prompt', '全局提示词', 'Global prompts'],
+    ['skills', '技能', 'Skills'],
+    ['presets', 'Agent 预设', 'Agent presets'],
+    ['memory', '记忆（soul-md）', 'Memory (soul-md)'],
+  ]
+  for (const [group, zh, en] of groups) {
+    assert.equal(planGroupLabel(group, 'zh'), zh)
+    assert.equal(planGroupLabel(group, 'en'), en)
+  }
+  assert.equal(planGroupLabel('custom-group', 'zh'), 'custom-group')
 })

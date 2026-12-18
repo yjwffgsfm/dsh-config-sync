@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { issueCodeLabel, issueMessageText, issueTargetText, langFromLocaleId, localeIdOf, type UiLang } from './logic.ts'
+import { issueCodeLabel, issueMessageText, issueTargetText, langFromLocaleId, localeIdOf, planActionLabel, planGroupLabel, type UiLang } from './logic.ts'
 
 const h: any = React.createElement
 const { useCallback, useEffect, useState, useSyncExternalStore } = React
@@ -49,6 +49,7 @@ const CSS = `
 .cs-label{font-size:12px;color:var(--dsw-alias-label-secondary);margin-bottom:4px}.cs-field{display:flex;flex-direction:column;gap:4px}
 .cs-table{width:100%;border-collapse:collapse;font-size:12px}.cs-th{text-align:left;padding:6px 8px;color:var(--dsw-alias-label-secondary);font-weight:500;white-space:nowrap;position:sticky;top:0;background:var(--dsw-alias-bg-layer-1);border-bottom:1px solid var(--dsw-alias-border-l1)}
 .cs-td{padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l1);vertical-align:top;overflow-wrap:anywhere}.cs-mono{font-family:Consolas,ui-monospace,monospace;font-size:11px;overflow-wrap:anywhere}
+.cs-th.cs-action-head{padding-left:16px}.cs-th.cs-nowrap,.cs-td.cs-nowrap{white-space:nowrap;overflow-wrap:normal}
 .cs-notice,.cs-error,.cs-warn{padding:9px 12px;border-radius:8px;font-size:12px;line-height:18px;overflow-wrap:anywhere}.cs-notice{border:1px solid var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}
 .cs-error{border:1px solid var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);color:var(--dsw-alias-state-error-primary)}.cs-warn{border:1px solid var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent);color:var(--dsw-alias-state-warn-primary)}
 .cs-menu-wrap{position:relative;margin-left:auto}.cs-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:70;min-width:168px;padding:6px;display:flex;flex-direction:column;gap:4px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);box-shadow:0 10px 28px var(--dsw-alias-border-l2)}
@@ -112,7 +113,7 @@ function useLang(ctx: any): UiLang {
 }
 
 class RequestError extends Error {
-  constructor(readonly status: number, message: string, readonly code?: string) {
+  constructor(readonly status: number, message: string, readonly code?: string, readonly details?: Readonly<Record<string, unknown>>) {
     super(message)
     this.name = 'RequestError'
   }
@@ -146,6 +147,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       response.status,
       detail.length > 0 ? detail : `请求失败（${response.status}）`,
       parsed && typeof data?.code === 'string' ? data.code : undefined,
+      parsed && typeof data?.details === 'object' && data.details !== null ? data.details : undefined,
     )
   }
   if (!parsed) throw new Error(`HTTP ${response.status}: response is not JSON`)
@@ -224,6 +226,7 @@ function ConfigSyncPage(props: { ctx: any }): any {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [gitConflict, setGitConflict] = useState<string | null>(null)
+  const [pullBlocked, setPullBlocked] = useState<any>(null)
   const [moreActionsOpen, setMoreActionsOpen] = useState(false)
   const [gitProgress, setGitProgress] = useState<any>(null)
   const [applyResult, setApplyResult] = useState<any>(null)
@@ -383,12 +386,13 @@ function ConfigSyncPage(props: { ctx: any }): any {
     })
   }, [load, run, settings, t])
 
-  const gitAction = useCallback((action: 'push' | 'pull' | 'pull-push' | 'force-push') => {
+  const gitAction = useCallback((action: 'push' | 'pull' | 'pull-push' | 'force-push' | 'replace-local') => {
     void (async () => {
       setBusy(`git-${action}`)
       setError('')
       setNotice('')
       setGitConflict(null)
+      setPullBlocked(null)
       setMoreActionsOpen(false)
       const initial = action === 'pull-push'
         ? t('正在拉取远端并合并历史…', 'Fetching remote and merging history…')
@@ -396,9 +400,12 @@ function ConfigSyncPage(props: { ctx: any }): any {
           ? t('正在提交本地快照并推送到 GitHub…', 'Committing the local snapshot and pushing to GitHub…')
           : action === 'pull'
             ? t('正在从 GitHub 拉取…', 'Pulling from GitHub…')
-            : t('正在提交本地快照并强制推送到 GitHub…', 'Committing the local snapshot and force pushing to GitHub…')
+            : action === 'replace-local'
+              ? t('正在用远端快照替换本地…', 'Replacing the local snapshot with the remote snapshot…')
+              : t('正在提交本地快照并强制推送到 GitHub…', 'Committing the local snapshot and force pushing to GitHub…')
       setGitProgress({ steps: [{ label: initial, status: 'active' }] })
       try {
+        let result: any
         if (action === 'pull-push') {
           await request('/dsh-config-sync/git/pull-merge', { method: 'POST', body: '{}' })
           setGitProgress({ steps: [
@@ -407,11 +414,20 @@ function ConfigSyncPage(props: { ctx: any }): any {
           ] })
           await request('/dsh-config-sync/git/push', { method: 'POST', body: '{}' })
         } else {
-          await request(`/dsh-config-sync/git/${action}`, { method: 'POST', body: '{}' })
+          result = await request<any>(`/dsh-config-sync/git/${action}`, { method: 'POST', body: '{}' })
         }
         if (action === 'push') setNotice(t('已推送到 GitHub', 'Pushed to GitHub'))
-        else if (action === 'pull') setNotice(t('已从 GitHub 拉取，可到「恢复」页生成计划', 'Pulled from GitHub; build a plan on the Restore tab'))
+        else if (action === 'pull') {
+          setNotice(result?.changed === false
+            ? t('远端没有新快照，本地快照已是最新', 'The remote has no new snapshot; the local snapshot is current')
+            : t('已从 GitHub 拉取，可到「恢复」页生成计划', 'Pulled from GitHub; build a plan on the Restore tab'))
+        }
         else if (action === 'pull-push') setNotice(t('已先拉取再推送', 'Pulled and pushed'))
+        else if (action === 'replace-local') {
+          setNotice(result?.backupRef
+            ? t(`已用远端快照替换本地，旧提交备份为 ${result.backupRef}`, `Replaced local with the remote snapshot; previous commit backed up as ${result.backupRef}`)
+            : t('本地快照已与远端一致，无需替换', 'The local snapshot already matches the remote; no replacement was needed'))
+        }
         else setNotice(t('已强制推送到 GitHub', 'Force pushed to GitHub'))
         setGitProgress((previous: any) => previous === null ? previous : {
           ...previous, steps: previous.steps.map((step: any) => ({ ...step, status: 'done' })),
@@ -420,6 +436,11 @@ function ConfigSyncPage(props: { ctx: any }): any {
       } catch (failure) {
         if (action === 'push' && failure instanceof RequestError && failure.code === 'GIT_CONFLICT') {
           setGitConflict(failure.message)
+          setGitProgress(null)
+          return
+        }
+        if (action === 'pull' && failure instanceof RequestError && failure.code === 'GIT_PULL_BLOCKED') {
+          setPullBlocked(failure.details ?? { relation: 'diverged' })
           setGitProgress(null)
           return
         }
@@ -674,7 +695,7 @@ function ConfigSyncPage(props: { ctx: any }): any {
         : h('div', { className: 'cs-scroll fill' },
           h('table', { className: 'cs-table' },
             h('thead', null, h('tr', null,
-              ...([['选择', 'Select'], ['动作', 'Action'], ['组', 'Group'], ['目标', 'Target'], ['原因', 'Reason']]).map(([zh, en]) => h('th', { key: en, scope: 'col', className: 'cs-th' }, t(zh!, en!))))),
+              ...([['选择', 'Select', 'cs-th'], ['动作', 'Action', 'cs-th cs-action-head'], ['组', 'Group', 'cs-th cs-nowrap'], ['目标', 'Target', 'cs-th'], ['原因', 'Reason', 'cs-th']] as const).map(([zh, en, className]) => h('th', { key: en, scope: 'col', className }, t(zh, en))))),
             h('tbody', null, ...plan.entries.map((entry: any) => h('tr', { key: entry.id },
               h('td', { className: 'cs-td' }, h('input', {
                 type: 'checkbox', 'aria-label': entry.relativePath, checked: selectedEntrySet.has(entry.id), disabled: busy !== null,
@@ -685,8 +706,8 @@ function ConfigSyncPage(props: { ctx: any }): any {
                   return [...next]
                 }),
               })),
-              h('td', { className: 'cs-td' }, h('span', { className: `cs-badge b-${entry.action}` }, entry.action)),
-              h('td', { className: 'cs-td' }, entry.group),
+              h('td', { className: 'cs-td' }, h('span', { className: `cs-badge b-${entry.action}` }, planActionLabel(entry.action, lang))),
+              h('td', { className: 'cs-td cs-nowrap', title: entry.group }, planGroupLabel(entry.group, lang)),
               h('td', { className: 'cs-td' }, h('div', { className: 'cs-mono' }, entry.targetPath ?? `${entry.rootId}|${entry.relativePath}`)),
               h('td', { className: 'cs-td' }, entry.reason ?? ''))))))) : null)
 
@@ -698,6 +719,12 @@ function ConfigSyncPage(props: { ctx: any }): any {
       h('span', { style: { color: step.status === 'pending' ? 'var(--dsw-alias-label-secondary)' : 'var(--dsw-alias-label-primary)' } }, step.label))),
     gitProgress.error ? h('div', { style: { color: 'var(--dsw-alias-state-error-primary)', lineHeight: '18px' } }, gitProgress.error) : null)
   const gitReady = busy === null && repoConfigured && settings.remoteUrl.trim().length > 0
+  const relation = gitStatus?.relation
+  const branchSuffix = relation === 'unrelated'
+    ? ` · ${t('历史分叉（无共同祖先）', 'diverged (no common ancestor)')}`
+    : relation === 'diverged'
+      ? ` · ${t('历史分叉', 'diverged')} ↑${gitStatus?.ahead ?? 0} ↓${gitStatus?.behind ?? 0}`
+      : gitStatus && (gitStatus.ahead > 0 || gitStatus.behind > 0) ? ` · ↑${gitStatus.ahead} ↓${gitStatus.behind}` : ''
 
   const syncView = h('div', { className: 'cs-stack' },
     h('div', { className: 'cs-card' },
@@ -707,7 +734,7 @@ function ConfigSyncPage(props: { ctx: any }): any {
       h('div', { className: 'cs-grid' },
         h(Metric, { label: t('Git 仓库', 'Git repository'), value: !repoConfigured ? t('未配置', 'not configured') : gitStatus?.hasGit ? t('已初始化', 'initialized') : t('未初始化', 'not initialized') }),
         h(Metric, { label: t('远端', 'Remote'), value: gitStatus?.remoteUrl || settings.remoteUrl || t('未配置', 'not configured') }),
-        h(Metric, { label: t('分支', 'Branch'), value: `${gitStatus?.currentBranch ?? gitStatus?.branch ?? settings.branch}${gitStatus && (gitStatus.ahead > 0 || gitStatus.behind > 0) ? ` · ↑${gitStatus.ahead} ↓${gitStatus.behind}` : ''}` }),
+        h(Metric, { label: t('分支', 'Branch'), value: `${gitStatus?.currentBranch ?? gitStatus?.branch ?? settings.branch}${branchSuffix}` }),
         h(Metric, { label: t('工作区', 'Working tree'), value: gitStatus?.hasGit ? gitStatus.dirty ? t('有未提交改动', 'uncommitted changes') : t('干净', 'clean') : '—' }),
         h(Metric, { label: t('最近提交', 'Last commit'), value: gitStatus?.lastCommit ?? t('无', 'none') })),
       h('div', { className: 'cs-row', style: { position: 'relative' } },
@@ -730,8 +757,11 @@ function ConfigSyncPage(props: { ctx: any }): any {
             }, t('强制推送', 'Force push'))) : null)),
       gitProgressView,
       h('p', { className: 'cs-hint' }, t(
-        '推送会提交本地快照仓库并推送；拉取只做快进，本地有未提交改动时会中止。拉取后到「恢复」页生成计划。',
-        'Push commits the local snapshot repository and pushes it. Pull only fast-forwards and stops on uncommitted local changes. Build a plan on the Restore tab after pulling.'))))
+        '分支状态按本地已有的远端引用计算；「刷新状态」不会单独联网。',
+        'Branch status uses the locally cached remote ref; Refresh status does not fetch.')),
+      h('p', { className: 'cs-hint' }, t(
+        '推送会提交本地快照仓库并推送；拉取只做快进，本地有未提交改动时会中止。历史分叉时可在提示中选择用远端快照替换本地，旧提交会保留备份。拉取后到「恢复」页生成计划。',
+        'Push commits and pushes the local snapshot repository. Pull only fast-forwards and stops on uncommitted local changes. When histories have diverged, the prompt offers replacing the local snapshot with the remote one while backing up the previous commits. Build a plan on the Restore tab after pulling.'))))
 
   const textField = (key: string, label: string, extra: any = {}): any => {
     const id = `config-sync-setting-${key}`
@@ -802,9 +832,29 @@ function ConfigSyncPage(props: { ctx: any }): any {
     ],
   }, h('p', { style: { margin: 0, fontSize: '13px', lineHeight: '20px' } },
     t('强制推送会用本地快照历史覆盖远端分支，可能丢失远端提交，且无法在插件内撤销。', 'Force push overwrites the remote branch history with the local snapshot history, may discard remote commits, and cannot be undone in this plugin.')))
+  const pullBlockedDialog = pullBlocked === null ? null : h(Dialog, {
+    title: pullBlocked.relation === 'unrelated'
+      ? t('快照历史没有共同祖先', 'Snapshot histories have no common ancestor')
+      : t('快照历史已分叉', 'Snapshot histories have diverged'),
+    actions: [
+      h('button', { key: 'cancel', type: 'button', className: 'cs-btn', onClick: () => setPullBlocked(null) }, t('取消', 'Cancel')),
+      h('button', {
+        key: 'replace', type: 'button', className: 'cs-btn primary',
+        onClick: () => { setPullBlocked(null); gitAction('replace-local') },
+      }, t('用远端快照替换本地', 'Replace local with remote snapshot')),
+    ],
+  },
+  h('p', { style: { margin: 0, fontSize: '13px', lineHeight: '20px' } },
+    pullBlocked.relation === 'unrelated'
+      ? t('本地和远端快照没有共同历史，不能快进。这次拉取没有改动本地仓库。', 'The local and remote snapshots have no shared history, so the pull cannot fast-forward. This pull did not change the local repository.')
+      : t('本地和远端快照各自有新提交，历史已经分叉，不能快进。这次拉取没有改动本地仓库。', 'The local and remote snapshots each have commits the other lacks, so the pull cannot fast-forward. This pull did not change the local repository.')),
+  h('p', { className: 'cs-mono', style: { margin: 0, lineHeight: '18px' } },
+    `${t('本地提交', 'Local commit')} ${pullBlocked.localCommit ?? '—'} · ${t('远端提交', 'Remote commit')} ${pullBlocked.remoteCommit ?? '—'} · ${t('本地独有', 'Local only')} ${pullBlocked.localOnly ?? '—'} · ${t('远端独有', 'Remote only')} ${pullBlocked.remoteOnly ?? '—'}`),
+  h('p', { style: { margin: 0, fontSize: '13px', lineHeight: '20px' } },
+    t('替换会用远端快照更新本地分支，并把原提交保存到备份引用；不会删除未跟踪文件，也不会修改本机配置。之后请到「恢复」页生成计划。', 'Replacement updates the local branch from the remote snapshot and saves the previous commit in a backup ref. It does not delete untracked files or change this machine\'s configuration. Build a plan on the Restore tab afterwards.')))
   return h('div', { className: 'cs-page', 'aria-busy': busy !== null },
     h('style', null, CSS),
-    header, tabBar, conflictDialog, forceDialog,
+    header, tabBar, conflictDialog, forceDialog, pullBlockedDialog,
     h('div', { className: 'cs-body' },
       tab === 'snapshot' ? summary : null,
       tab === 'restore' ? planView : null,

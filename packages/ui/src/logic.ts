@@ -34,6 +34,34 @@ export function isPlanBlocked(envelope: PlanGateLike | null | undefined): boolea
     || plan.summary.delete > 0
 }
 
+const PLAN_ACTION_LABELS: Readonly<Record<string, Readonly<Record<UiLang, string>>>> = {
+  create: { zh: '新增', en: 'Create' },
+  update: { zh: '更新', en: 'Update' },
+  unchanged: { zh: '未变化', en: 'Unchanged' },
+  delete: { zh: '删除', en: 'Delete' },
+  conflict: { zh: '冲突', en: 'Conflict' },
+  blocked: { zh: '阻塞', en: 'Blocked' },
+}
+
+const PLAN_GROUP_LABELS: Readonly<Record<string, Readonly<Record<UiLang, string>>>> = {
+  profile: { zh: 'Profile 配置', en: 'Profile' },
+  'local-plugins': { zh: '本地源码插件', en: 'Local plugins' },
+  'plugin-settings': { zh: '插件设置', en: 'Plugin settings' },
+  'plugin-data': { zh: '插件数据', en: 'Plugin data' },
+  prompt: { zh: '全局提示词', en: 'Global prompts' },
+  skills: { zh: '技能', en: 'Skills' },
+  presets: { zh: 'Agent 预设', en: 'Agent presets' },
+  memory: { zh: '记忆（soul-md）', en: 'Memory (soul-md)' },
+}
+
+export function planActionLabel(action: string, lang: UiLang): string {
+  return PLAN_ACTION_LABELS[action]?.[lang] ?? action
+}
+
+export function planGroupLabel(group: string, lang: UiLang): string {
+  return PLAN_GROUP_LABELS[group]?.[lang] ?? group
+}
+
 const ISSUE_CODE_ZH: Record<string, string> = {
   DENIED_PATH: '已按排除名单跳过',
   FILE_TOO_LARGE: '文件超过大小上限',

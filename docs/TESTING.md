@@ -22,11 +22,11 @@ pnpm test
 | `packages/core/test/planner.test.ts` | create/update/unchanged/conflict/blocked；overwrite；selectPlan 子集；探测失败阻塞 |
 | `packages/core/test/scan.test.ts` | 白名单与 denylist；插件数据/设置/本地插件；link 包名不匹配拒绝；根映射与 symlink 逃逸；凭据跳过；文件大小限制 |
 | `packages/core/test/apply.test.ts` | apply → verify → rollback；校验失败自动回滚；过期/篡改计划拒绝；锁与死锁恢复；外部修改后回滚拒绝与 force；崩溃恢复与重试；journal 越界路径与根不匹配拒绝；symlink 逃逸拒绝；版本化快照与旧布局拒绝；历史/备份自动清理 |
-| `packages/core/test/git-sync.test.ts` | 本地 bare 远端 push/pull；保留 CRLF 字节；分叉历史先拉再推；force push；嵌套仓库拒绝；HTTPS 内嵌凭据拒绝 |
+| `packages/core/test/git-sync.test.ts` | 本地 bare 远端 push/pull 与快进；保留 CRLF 字节；历史关系分类；拉取阻断不改本地；显式替换保留备份引用且远端不动；先拉再推；force push；嵌套仓库拒绝；HTTPS 内嵌凭据拒绝 |
 | `packages/cli/test/cli.test.ts` | capture → plan → 无 --yes 拒绝 → 锁冲突 → apply → status → verify → rollback；非法参数退出码；冲突计划非零退出 |
-| `test/host.test.ts` | 14 条路由注册；Origin/owner Peer；方法 405；400/413 参数错误；configEditor 保存与错误；路径展开；capture/plan 冲突阻断；依赖安装；bundle manifest |
-| `packages/ui/test/logic.test.ts` | LocaleSnapshot active；中英文标签；问题消息本地化；计划阻塞判定 |
-| `packages/ui/test/client.test.ts` | bundle 以包名注册；仅 require react；slots 注册/清理；侧栏标签函数 |
+| `test/host.test.ts` | 15 条路由注册；Git 分叉结构化错误与替换路由集成；Origin/owner Peer；方法 405；400/413 参数错误；configEditor 保存与错误；路径展开；capture/plan 冲突阻断；依赖安装；bundle manifest |
+| `packages/ui/test/logic.test.ts` | LocaleSnapshot active；中英文标签；问题消息本地化；计划阻塞判定；恢复动作与组的双语映射 |
+| `packages/ui/test/client.test.ts` | bundle 以包名注册；仅 require react；slots 注册/清理；侧栏标签函数；动作列对齐、组列单行与拉取阻断替换提示 |
 
 ## 自动化边界
 

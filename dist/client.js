@@ -52,6 +52,30 @@ function langFromLocaleId(id) {
   if (/^en(?:-|$)/i.test(id)) return "en";
   return void 0;
 }
+var PLAN_ACTION_LABELS = {
+  create: { zh: "\u65B0\u589E", en: "Create" },
+  update: { zh: "\u66F4\u65B0", en: "Update" },
+  unchanged: { zh: "\u672A\u53D8\u5316", en: "Unchanged" },
+  delete: { zh: "\u5220\u9664", en: "Delete" },
+  conflict: { zh: "\u51B2\u7A81", en: "Conflict" },
+  blocked: { zh: "\u963B\u585E", en: "Blocked" }
+};
+var PLAN_GROUP_LABELS = {
+  profile: { zh: "Profile \u914D\u7F6E", en: "Profile" },
+  "local-plugins": { zh: "\u672C\u5730\u6E90\u7801\u63D2\u4EF6", en: "Local plugins" },
+  "plugin-settings": { zh: "\u63D2\u4EF6\u8BBE\u7F6E", en: "Plugin settings" },
+  "plugin-data": { zh: "\u63D2\u4EF6\u6570\u636E", en: "Plugin data" },
+  prompt: { zh: "\u5168\u5C40\u63D0\u793A\u8BCD", en: "Global prompts" },
+  skills: { zh: "\u6280\u80FD", en: "Skills" },
+  presets: { zh: "Agent \u9884\u8BBE", en: "Agent presets" },
+  memory: { zh: "\u8BB0\u5FC6\uFF08soul-md\uFF09", en: "Memory (soul-md)" }
+};
+function planActionLabel(action, lang) {
+  return PLAN_ACTION_LABELS[action]?.[lang] ?? action;
+}
+function planGroupLabel(group, lang) {
+  return PLAN_GROUP_LABELS[group]?.[lang] ?? group;
+}
 var ISSUE_CODE_ZH = {
   DENIED_PATH: "\u5DF2\u6309\u6392\u9664\u540D\u5355\u8DF3\u8FC7",
   FILE_TOO_LARGE: "\u6587\u4EF6\u8D85\u8FC7\u5927\u5C0F\u4E0A\u9650",
@@ -194,6 +218,7 @@ var CSS = `
 .cs-label{font-size:12px;color:var(--dsw-alias-label-secondary);margin-bottom:4px}.cs-field{display:flex;flex-direction:column;gap:4px}
 .cs-table{width:100%;border-collapse:collapse;font-size:12px}.cs-th{text-align:left;padding:6px 8px;color:var(--dsw-alias-label-secondary);font-weight:500;white-space:nowrap;position:sticky;top:0;background:var(--dsw-alias-bg-layer-1);border-bottom:1px solid var(--dsw-alias-border-l1)}
 .cs-td{padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l1);vertical-align:top;overflow-wrap:anywhere}.cs-mono{font-family:Consolas,ui-monospace,monospace;font-size:11px;overflow-wrap:anywhere}
+.cs-th.cs-action-head{padding-left:16px}.cs-th.cs-nowrap,.cs-td.cs-nowrap{white-space:nowrap;overflow-wrap:normal}
 .cs-notice,.cs-error,.cs-warn{padding:9px 12px;border-radius:8px;font-size:12px;line-height:18px;overflow-wrap:anywhere}.cs-notice{border:1px solid var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}
 .cs-error{border:1px solid var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent);color:var(--dsw-alias-state-error-primary)}.cs-warn{border:1px solid var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,transparent);color:var(--dsw-alias-state-warn-primary)}
 .cs-menu-wrap{position:relative;margin-left:auto}.cs-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:70;min-width:168px;padding:6px;display:flex;flex-direction:column;gap:4px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);box-shadow:0 10px 28px var(--dsw-alias-border-l2)}
@@ -251,10 +276,11 @@ function useLang(ctx) {
   );
 }
 var RequestError = class extends Error {
-  constructor(status, message, code) {
+  constructor(status, message, code, details) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
     this.name = "RequestError";
   }
 };
@@ -284,7 +310,8 @@ async function request(path, init) {
     throw new RequestError(
       response.status,
       detail.length > 0 ? detail : `\u8BF7\u6C42\u5931\u8D25\uFF08${response.status}\uFF09`,
-      parsed && typeof data?.code === "string" ? data.code : void 0
+      parsed && typeof data?.code === "string" ? data.code : void 0,
+      parsed && typeof data?.details === "object" && data.details !== null ? data.details : void 0
     );
   }
   if (!parsed) throw new Error(`HTTP ${response.status}: response is not JSON`);
@@ -384,6 +411,7 @@ function ConfigSyncPage(props) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [gitConflict, setGitConflict] = useState(null);
+  const [pullBlocked, setPullBlocked] = useState(null);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
   const [gitProgress, setGitProgress] = useState(null);
   const [applyResult, setApplyResult] = useState(null);
@@ -535,10 +563,12 @@ function ConfigSyncPage(props) {
       setError("");
       setNotice("");
       setGitConflict(null);
+      setPullBlocked(null);
       setMoreActionsOpen(false);
-      const initial = action === "pull-push" ? t("\u6B63\u5728\u62C9\u53D6\u8FDC\u7AEF\u5E76\u5408\u5E76\u5386\u53F2\u2026", "Fetching remote and merging history\u2026") : action === "push" ? t("\u6B63\u5728\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u63A8\u9001\u5230 GitHub\u2026", "Committing the local snapshot and pushing to GitHub\u2026") : action === "pull" ? t("\u6B63\u5728\u4ECE GitHub \u62C9\u53D6\u2026", "Pulling from GitHub\u2026") : t("\u6B63\u5728\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u5F3A\u5236\u63A8\u9001\u5230 GitHub\u2026", "Committing the local snapshot and force pushing to GitHub\u2026");
+      const initial = action === "pull-push" ? t("\u6B63\u5728\u62C9\u53D6\u8FDC\u7AEF\u5E76\u5408\u5E76\u5386\u53F2\u2026", "Fetching remote and merging history\u2026") : action === "push" ? t("\u6B63\u5728\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u63A8\u9001\u5230 GitHub\u2026", "Committing the local snapshot and pushing to GitHub\u2026") : action === "pull" ? t("\u6B63\u5728\u4ECE GitHub \u62C9\u53D6\u2026", "Pulling from GitHub\u2026") : action === "replace-local" ? t("\u6B63\u5728\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730\u2026", "Replacing the local snapshot with the remote snapshot\u2026") : t("\u6B63\u5728\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u5E76\u5F3A\u5236\u63A8\u9001\u5230 GitHub\u2026", "Committing the local snapshot and force pushing to GitHub\u2026");
       setGitProgress({ steps: [{ label: initial, status: "active" }] });
       try {
+        let result;
         if (action === "pull-push") {
           await request("/dsh-config-sync/git/pull-merge", { method: "POST", body: "{}" });
           setGitProgress({ steps: [
@@ -547,12 +577,15 @@ function ConfigSyncPage(props) {
           ] });
           await request("/dsh-config-sync/git/push", { method: "POST", body: "{}" });
         } else {
-          await request(`/dsh-config-sync/git/${action}`, { method: "POST", body: "{}" });
+          result = await request(`/dsh-config-sync/git/${action}`, { method: "POST", body: "{}" });
         }
         if (action === "push") setNotice(t("\u5DF2\u63A8\u9001\u5230 GitHub", "Pushed to GitHub"));
-        else if (action === "pull") setNotice(t("\u5DF2\u4ECE GitHub \u62C9\u53D6\uFF0C\u53EF\u5230\u300C\u6062\u590D\u300D\u9875\u751F\u6210\u8BA1\u5212", "Pulled from GitHub; build a plan on the Restore tab"));
-        else if (action === "pull-push") setNotice(t("\u5DF2\u5148\u62C9\u53D6\u518D\u63A8\u9001", "Pulled and pushed"));
-        else setNotice(t("\u5DF2\u5F3A\u5236\u63A8\u9001\u5230 GitHub", "Force pushed to GitHub"));
+        else if (action === "pull") {
+          setNotice(result?.changed === false ? t("\u8FDC\u7AEF\u6CA1\u6709\u65B0\u5FEB\u7167\uFF0C\u672C\u5730\u5FEB\u7167\u5DF2\u662F\u6700\u65B0", "The remote has no new snapshot; the local snapshot is current") : t("\u5DF2\u4ECE GitHub \u62C9\u53D6\uFF0C\u53EF\u5230\u300C\u6062\u590D\u300D\u9875\u751F\u6210\u8BA1\u5212", "Pulled from GitHub; build a plan on the Restore tab"));
+        } else if (action === "pull-push") setNotice(t("\u5DF2\u5148\u62C9\u53D6\u518D\u63A8\u9001", "Pulled and pushed"));
+        else if (action === "replace-local") {
+          setNotice(result?.backupRef ? t(`\u5DF2\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730\uFF0C\u65E7\u63D0\u4EA4\u5907\u4EFD\u4E3A ${result.backupRef}`, `Replaced local with the remote snapshot; previous commit backed up as ${result.backupRef}`) : t("\u672C\u5730\u5FEB\u7167\u5DF2\u4E0E\u8FDC\u7AEF\u4E00\u81F4\uFF0C\u65E0\u9700\u66FF\u6362", "The local snapshot already matches the remote; no replacement was needed"));
+        } else setNotice(t("\u5DF2\u5F3A\u5236\u63A8\u9001\u5230 GitHub", "Force pushed to GitHub"));
         setGitProgress((previous) => previous === null ? previous : {
           ...previous,
           steps: previous.steps.map((step) => ({ ...step, status: "done" }))
@@ -561,6 +594,11 @@ function ConfigSyncPage(props) {
       } catch (failure) {
         if (action === "push" && failure instanceof RequestError && failure.code === "GIT_CONFLICT") {
           setGitConflict(failure.message);
+          setGitProgress(null);
+          return;
+        }
+        if (action === "pull" && failure instanceof RequestError && failure.code === "GIT_PULL_BLOCKED") {
+          setPullBlocked(failure.details ?? { relation: "diverged" });
           setGitProgress(null);
           return;
         }
@@ -920,7 +958,7 @@ function ConfigSyncPage(props) {
           h("thead", null, h(
             "tr",
             null,
-            ...[["\u9009\u62E9", "Select"], ["\u52A8\u4F5C", "Action"], ["\u7EC4", "Group"], ["\u76EE\u6807", "Target"], ["\u539F\u56E0", "Reason"]].map(([zh, en]) => h("th", { key: en, scope: "col", className: "cs-th" }, t(zh, en)))
+            ...[["\u9009\u62E9", "Select", "cs-th"], ["\u52A8\u4F5C", "Action", "cs-th cs-action-head"], ["\u7EC4", "Group", "cs-th cs-nowrap"], ["\u76EE\u6807", "Target", "cs-th"], ["\u539F\u56E0", "Reason", "cs-th"]].map(([zh, en, className]) => h("th", { key: en, scope: "col", className }, t(zh, en)))
           )),
           h("tbody", null, ...plan.entries.map((entry) => h(
             "tr",
@@ -937,8 +975,8 @@ function ConfigSyncPage(props) {
                 return [...next];
               })
             })),
-            h("td", { className: "cs-td" }, h("span", { className: `cs-badge b-${entry.action}` }, entry.action)),
-            h("td", { className: "cs-td" }, entry.group),
+            h("td", { className: "cs-td" }, h("span", { className: `cs-badge b-${entry.action}` }, planActionLabel(entry.action, lang))),
+            h("td", { className: "cs-td cs-nowrap", title: entry.group }, planGroupLabel(entry.group, lang)),
             h("td", { className: "cs-td" }, h("div", { className: "cs-mono" }, entry.targetPath ?? `${entry.rootId}|${entry.relativePath}`)),
             h("td", { className: "cs-td" }, entry.reason ?? "")
           )))
@@ -958,6 +996,8 @@ function ConfigSyncPage(props) {
     gitProgress.error ? h("div", { style: { color: "var(--dsw-alias-state-error-primary)", lineHeight: "18px" } }, gitProgress.error) : null
   );
   const gitReady = busy === null && repoConfigured && settings.remoteUrl.trim().length > 0;
+  const relation = gitStatus?.relation;
+  const branchSuffix = relation === "unrelated" ? ` \xB7 ${t("\u5386\u53F2\u5206\u53C9\uFF08\u65E0\u5171\u540C\u7956\u5148\uFF09", "diverged (no common ancestor)")}` : relation === "diverged" ? ` \xB7 ${t("\u5386\u53F2\u5206\u53C9", "diverged")} \u2191${gitStatus?.ahead ?? 0} \u2193${gitStatus?.behind ?? 0}` : gitStatus && (gitStatus.ahead > 0 || gitStatus.behind > 0) ? ` \xB7 \u2191${gitStatus.ahead} \u2193${gitStatus.behind}` : "";
   const syncView = h(
     "div",
     { className: "cs-stack" },
@@ -975,7 +1015,7 @@ function ConfigSyncPage(props) {
         { className: "cs-grid" },
         h(Metric, { label: t("Git \u4ED3\u5E93", "Git repository"), value: !repoConfigured ? t("\u672A\u914D\u7F6E", "not configured") : gitStatus?.hasGit ? t("\u5DF2\u521D\u59CB\u5316", "initialized") : t("\u672A\u521D\u59CB\u5316", "not initialized") }),
         h(Metric, { label: t("\u8FDC\u7AEF", "Remote"), value: gitStatus?.remoteUrl || settings.remoteUrl || t("\u672A\u914D\u7F6E", "not configured") }),
-        h(Metric, { label: t("\u5206\u652F", "Branch"), value: `${gitStatus?.currentBranch ?? gitStatus?.branch ?? settings.branch}${gitStatus && (gitStatus.ahead > 0 || gitStatus.behind > 0) ? ` \xB7 \u2191${gitStatus.ahead} \u2193${gitStatus.behind}` : ""}` }),
+        h(Metric, { label: t("\u5206\u652F", "Branch"), value: `${gitStatus?.currentBranch ?? gitStatus?.branch ?? settings.branch}${branchSuffix}` }),
         h(Metric, { label: t("\u5DE5\u4F5C\u533A", "Working tree"), value: gitStatus?.hasGit ? gitStatus.dirty ? t("\u6709\u672A\u63D0\u4EA4\u6539\u52A8", "uncommitted changes") : t("\u5E72\u51C0", "clean") : "\u2014" }),
         h(Metric, { label: t("\u6700\u8FD1\u63D0\u4EA4", "Last commit"), value: gitStatus?.lastCommit ?? t("\u65E0", "none") })
       ),
@@ -1026,8 +1066,12 @@ function ConfigSyncPage(props) {
       ),
       gitProgressView,
       h("p", { className: "cs-hint" }, t(
-        "\u63A8\u9001\u4F1A\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u5E76\u63A8\u9001\uFF1B\u62C9\u53D6\u53EA\u505A\u5FEB\u8FDB\uFF0C\u672C\u5730\u6709\u672A\u63D0\u4EA4\u6539\u52A8\u65F6\u4F1A\u4E2D\u6B62\u3002\u62C9\u53D6\u540E\u5230\u300C\u6062\u590D\u300D\u9875\u751F\u6210\u8BA1\u5212\u3002",
-        "Push commits the local snapshot repository and pushes it. Pull only fast-forwards and stops on uncommitted local changes. Build a plan on the Restore tab after pulling."
+        "\u5206\u652F\u72B6\u6001\u6309\u672C\u5730\u5DF2\u6709\u7684\u8FDC\u7AEF\u5F15\u7528\u8BA1\u7B97\uFF1B\u300C\u5237\u65B0\u72B6\u6001\u300D\u4E0D\u4F1A\u5355\u72EC\u8054\u7F51\u3002",
+        "Branch status uses the locally cached remote ref; Refresh status does not fetch."
+      )),
+      h("p", { className: "cs-hint" }, t(
+        "\u63A8\u9001\u4F1A\u63D0\u4EA4\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u5E76\u63A8\u9001\uFF1B\u62C9\u53D6\u53EA\u505A\u5FEB\u8FDB\uFF0C\u672C\u5730\u6709\u672A\u63D0\u4EA4\u6539\u52A8\u65F6\u4F1A\u4E2D\u6B62\u3002\u5386\u53F2\u5206\u53C9\u65F6\u53EF\u5728\u63D0\u793A\u4E2D\u9009\u62E9\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730\uFF0C\u65E7\u63D0\u4EA4\u4F1A\u4FDD\u7559\u5907\u4EFD\u3002\u62C9\u53D6\u540E\u5230\u300C\u6062\u590D\u300D\u9875\u751F\u6210\u8BA1\u5212\u3002",
+        "Push commits and pushes the local snapshot repository. Pull only fast-forwards and stops on uncommitted local changes. When histories have diverged, the prompt offers replacing the local snapshot with the remote one while backing up the previous commits. Build a plan on the Restore tab after pulling."
       ))
     )
   );
@@ -1152,6 +1196,39 @@ function ConfigSyncPage(props) {
     { style: { margin: 0, fontSize: "13px", lineHeight: "20px" } },
     t("\u5F3A\u5236\u63A8\u9001\u4F1A\u7528\u672C\u5730\u5FEB\u7167\u5386\u53F2\u8986\u76D6\u8FDC\u7AEF\u5206\u652F\uFF0C\u53EF\u80FD\u4E22\u5931\u8FDC\u7AEF\u63D0\u4EA4\uFF0C\u4E14\u65E0\u6CD5\u5728\u63D2\u4EF6\u5185\u64A4\u9500\u3002", "Force push overwrites the remote branch history with the local snapshot history, may discard remote commits, and cannot be undone in this plugin.")
   ));
+  const pullBlockedDialog = pullBlocked === null ? null : h(
+    Dialog,
+    {
+      title: pullBlocked.relation === "unrelated" ? t("\u5FEB\u7167\u5386\u53F2\u6CA1\u6709\u5171\u540C\u7956\u5148", "Snapshot histories have no common ancestor") : t("\u5FEB\u7167\u5386\u53F2\u5DF2\u5206\u53C9", "Snapshot histories have diverged"),
+      actions: [
+        h("button", { key: "cancel", type: "button", className: "cs-btn", onClick: () => setPullBlocked(null) }, t("\u53D6\u6D88", "Cancel")),
+        h("button", {
+          key: "replace",
+          type: "button",
+          className: "cs-btn primary",
+          onClick: () => {
+            setPullBlocked(null);
+            gitAction("replace-local");
+          }
+        }, t("\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730", "Replace local with remote snapshot"))
+      ]
+    },
+    h(
+      "p",
+      { style: { margin: 0, fontSize: "13px", lineHeight: "20px" } },
+      pullBlocked.relation === "unrelated" ? t("\u672C\u5730\u548C\u8FDC\u7AEF\u5FEB\u7167\u6CA1\u6709\u5171\u540C\u5386\u53F2\uFF0C\u4E0D\u80FD\u5FEB\u8FDB\u3002\u8FD9\u6B21\u62C9\u53D6\u6CA1\u6709\u6539\u52A8\u672C\u5730\u4ED3\u5E93\u3002", "The local and remote snapshots have no shared history, so the pull cannot fast-forward. This pull did not change the local repository.") : t("\u672C\u5730\u548C\u8FDC\u7AEF\u5FEB\u7167\u5404\u81EA\u6709\u65B0\u63D0\u4EA4\uFF0C\u5386\u53F2\u5DF2\u7ECF\u5206\u53C9\uFF0C\u4E0D\u80FD\u5FEB\u8FDB\u3002\u8FD9\u6B21\u62C9\u53D6\u6CA1\u6709\u6539\u52A8\u672C\u5730\u4ED3\u5E93\u3002", "The local and remote snapshots each have commits the other lacks, so the pull cannot fast-forward. This pull did not change the local repository.")
+    ),
+    h(
+      "p",
+      { className: "cs-mono", style: { margin: 0, lineHeight: "18px" } },
+      `${t("\u672C\u5730\u63D0\u4EA4", "Local commit")} ${pullBlocked.localCommit ?? "\u2014"} \xB7 ${t("\u8FDC\u7AEF\u63D0\u4EA4", "Remote commit")} ${pullBlocked.remoteCommit ?? "\u2014"} \xB7 ${t("\u672C\u5730\u72EC\u6709", "Local only")} ${pullBlocked.localOnly ?? "\u2014"} \xB7 ${t("\u8FDC\u7AEF\u72EC\u6709", "Remote only")} ${pullBlocked.remoteOnly ?? "\u2014"}`
+    ),
+    h(
+      "p",
+      { style: { margin: 0, fontSize: "13px", lineHeight: "20px" } },
+      t("\u66FF\u6362\u4F1A\u7528\u8FDC\u7AEF\u5FEB\u7167\u66F4\u65B0\u672C\u5730\u5206\u652F\uFF0C\u5E76\u628A\u539F\u63D0\u4EA4\u4FDD\u5B58\u5230\u5907\u4EFD\u5F15\u7528\uFF1B\u4E0D\u4F1A\u5220\u9664\u672A\u8DDF\u8E2A\u6587\u4EF6\uFF0C\u4E5F\u4E0D\u4F1A\u4FEE\u6539\u672C\u673A\u914D\u7F6E\u3002\u4E4B\u540E\u8BF7\u5230\u300C\u6062\u590D\u300D\u9875\u751F\u6210\u8BA1\u5212\u3002", "Replacement updates the local branch from the remote snapshot and saves the previous commit in a backup ref. It does not delete untracked files or change this machine's configuration. Build a plan on the Restore tab afterwards.")
+    )
+  );
   return h(
     "div",
     { className: "cs-page", "aria-busy": busy !== null },
@@ -1160,6 +1237,7 @@ function ConfigSyncPage(props) {
     tabBar,
     conflictDialog,
     forceDialog,
+    pullBlockedDialog,
     h(
       "div",
       { className: "cs-body" },

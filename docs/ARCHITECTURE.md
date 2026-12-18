@@ -79,18 +79,18 @@ repo/
 ## 6. Git 同步
 
 - 目标目录必须是独立工作树；位于其他仓库内部会拒绝，避免误提交父仓库。
-- `repoPath` 默认分支 main，支持 push、pull（仅快进）、pull-merge（`ours` 合并保留本地树）、push、force-push。
+- `repoPath` 默认分支 main，支持 push、pull（仅快进）、replace-local（显式采用远端快照并以备份引用保留本地原提交）、pull-merge（`ours` 合并保留本地树）、force-push。pull 在快进前区分落后、领先、同源分叉与无共同祖先；分叉阻断返回 `GIT_PULL_BLOCKED` 及本地/远端提交、独有提交数，不改本地仓库。
 - 清理继承的 `GIT_*` 环境变量；`GIT_SSH_COMMAND` 中密钥路径用 shell 单引号转义；HTTPS 地址拒绝内嵌凭据。
 - push 前确保根 `.gitattributes` 与 `.git/info/attributes` 有 `* -text`，并在 git 调用中禁用换行转换；pull 在强制 `checkout-index` 前要求工作区干净。
-- `getGitSyncStatus()` 用 `status --porcelain=v2 --branch` 合并分支/脏状态/领先落后信息，减少子进程数。
+- `getGitSyncStatus()` 用 `status --porcelain=v2 --branch` 读取分支与脏状态，再用本地远端引用计算领先/落后及 `relation`（含 `diverged`、`unrelated`）；状态刷新本身不联网。
 
 ## 7. Host 与 UI 契约
 
-- Host 入口 `apply(ctx, config)`：`ctx.inject(['webServer'])` 中注册 14 条 `/dsh-config-sync/*` exact 路由，声明 `auth:'required'`，检查同源、`Sec-Fetch-Site`、`peer.principal.kind==='owner'` 与连接中止信号。
-- 路由：status、journals、settings(GET/POST)、capture、plan、apply、verify、rollback、git/status、git/push、git/pull、git/pull-push、git/pull-merge、git/force-push。body 上限默认 64 KiB（apply 1 MiB），非法 JSON/字段 400，超限 413，不支持方法 405（含原型链名称）。
+- Host 入口 `apply(ctx, config)`：`ctx.inject(['webServer'])` 中注册 15 条 `/dsh-config-sync/*` exact 路由，声明 `auth:'required'`，检查同源、`Sec-Fetch-Site`、`peer.principal.kind==='owner'` 与连接中止信号。
+- 路由：status、journals、settings(GET/POST)、capture、plan、apply、verify、rollback、git/status、git/push、git/pull、git/pull-push、git/pull-merge、git/force-push、git/replace-local。body 上限默认 64 KiB（apply 1 MiB），非法 JSON/字段 400，超限 413，不支持方法 405（含原型链名称）。`GIT_PULL_BLOCKED` 响应带 `details`；明确替换只提交本地快照仓库，不改本机配置。
 - capture 与所有 Git 写路由使用同一 stateDir 目录锁；`/git/pull-push` 在 core 中共享一次提交与 fetch/merge，避免重复 init/commit。
 - UI 只 `require('react')`，通过 `ctx.slots.inject('main'/'sidebar.panellist')` 成对注册并清理。当前四标签：快照、同步、恢复、设置；事务校验与回滚由 CLI 或 Host 路由 `/journals`、`/verify`、`/rollback` 提供，面板不展示历史标签页。语言取自 locale snapshot `active`，兜底浏览器语言；所有内容经 React 文本节点渲染。
-- UI 关键行为：加载时重置插件/数据选择为当前 scope，避免过期白名单；计划选择使用 Set 计算；仅构造当前标签视图；强制推送弹确认框；Git 错误同时显示在全局提示与进度区；上次 apply 结果展示校验与安装输出。
+- UI 关键行为：加载时重置插件/数据选择为当前 scope，避免过期白名单；计划选择使用 Set 计算；仅构造当前标签视图；恢复计划将动作与组映射为本地化显示标签，保留内部值用于徽标样式，动作表头与徽标文字对齐，组列保持单行；强制推送弹确认框，拉取分叉弹远端替换确认框；Git 错误同时显示在全局提示与进度区；上次 apply 结果展示校验与安装输出。
 
 ## 8. 能力边界
 

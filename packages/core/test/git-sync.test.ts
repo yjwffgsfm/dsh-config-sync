@@ -9,12 +9,18 @@ import {
   forcePushSnapshot,
   getGitSyncStatus,
   GitConflictError,
+  GitPullBlockedError,
   normalizeGitRemoteUrl,
   pullSnapshotFromGit,
   pullThenPushSnapshot,
   pushSnapshotToGit,
+  replaceLocalSnapshotFromGit,
   sanitizeSshKeyPath,
 } from '../src/git-sync.ts'
+
+function git(repoPath: string, args: readonly string[]): string {
+  return execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim()
+}
 
 test('normalizeGitRemoteUrl accepts owner/repo and git URLs', () => {
   assert.equal(normalizeGitRemoteUrl('owner/repo'), 'https://github.com/owner/repo.git')
@@ -52,10 +58,19 @@ test('push and pull a snapshot through a local bare Git repository', async () =>
     const manifest = JSON.parse(await readFile(join(repoB, 'manifest.json'), 'utf8'))
     assert.equal(manifest.snapshot, 'git-test')
 
+    await writeFile(join(repoA, 'manifest.json'), '{"snapshot":"git-test-next"}\n', 'utf8')
+    await pushSnapshotToGit({ repoPath: repoA, remoteUrl, branch: 'main' })
+    const fastForwarded = await pullSnapshotFromGit({ repoPath: repoB, remoteUrl, branch: 'main' })
+    assert.equal(fastForwarded.changed, true)
+    assert.equal(fastForwarded.backupRef, undefined)
+    assert.equal(JSON.parse(await readFile(join(repoB, 'manifest.json'), 'utf8')).snapshot, 'git-test-next')
+
     const status = await getGitSyncStatus({ repoPath: repoB, remoteUrl, branch: 'main' })
     assert.equal(status.hasGit, true)
     assert.equal(status.dirty, false)
     assert.equal(status.behind, 0)
+    assert.equal(status.ahead, 0)
+    assert.equal(status.relation, 'up-to-date')
   } finally {
     await rm(base, { recursive: true, force: true })
   }
@@ -203,6 +218,113 @@ test('push and pull keep snapshot generation files ignored by a synced .gitignor
 
     assert.equal(await readFile(join(repoB, generation, 'locale', 'en.json'), 'utf8'), '{"meta":{"title":"Demo"}}\n')
     assert.equal(await readFile(join(repoB, generation, 'packages', 'core', 'dist', 'index.js'), 'utf8'), built)
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('pull distinguishes diverged histories without changing the local snapshot', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-git-diverged-'))
+  try {
+    const repoA = join(base, 'repo-a')
+    const repoB = join(base, 'repo-b')
+    const bare = join(base, 'remote.git')
+    await mkdir(repoA, { recursive: true })
+    await mkdir(repoB, { recursive: true })
+    execFileSync('git', ['init', '--bare', bare], { stdio: 'ignore' })
+    const remoteUrl = pathToFileURL(bare).href
+    const config = { repoPath: repoA, remoteUrl, branch: 'main' }
+    await writeFile(join(repoA, 'manifest.json'), '{"snapshot":"base"}\n', 'utf8')
+    await pushSnapshotToGit(config)
+    await pullSnapshotFromGit({ repoPath: repoB, remoteUrl, branch: 'main' })
+
+    await writeFile(join(repoB, 'manifest.json'), '{"snapshot":"remote-update"}\n', 'utf8')
+    await pushSnapshotToGit({ repoPath: repoB, remoteUrl, branch: 'main' })
+    const remoteHead = git(bare, ['rev-parse', 'refs/heads/main'])
+    await writeFile(join(repoA, 'manifest.json'), '{"snapshot":"local-update"}\n', 'utf8')
+    await assert.rejects(pushSnapshotToGit(config), (error: unknown) => error instanceof GitConflictError)
+    const localHead = git(repoA, ['rev-parse', 'HEAD'])
+
+    await assert.rejects(pullSnapshotFromGit(config), (error: unknown) => {
+      assert.ok(error instanceof GitPullBlockedError)
+      assert.equal(error.relation, 'diverged')
+      assert.equal(error.localCommit, localHead)
+      assert.equal(error.remoteCommit, remoteHead)
+      assert.equal(error.localOnly, 1)
+      assert.equal(error.remoteOnly, 1)
+      return true
+    })
+    assert.equal(git(repoA, ['rev-parse', 'HEAD']), localHead)
+    assert.equal(JSON.parse(await readFile(join(repoA, 'manifest.json'), 'utf8')).snapshot, 'local-update')
+    const status = await getGitSyncStatus(config)
+    assert.equal(status.relation, 'diverged')
+    assert.equal(status.ahead, 1)
+    assert.equal(status.behind, 1)
+
+    const replaced = await replaceLocalSnapshotFromGit(config)
+    assert.equal(replaced.changed, true)
+    assert.equal(git(repoA, ['rev-parse', 'HEAD']), remoteHead)
+    assert.equal(git(repoA, ['rev-parse', replaced.backupRef!]), localHead)
+    assert.equal(JSON.parse(await readFile(join(repoA, 'manifest.json'), 'utf8')).snapshot, 'remote-update')
+    assert.equal(git(bare, ['rev-parse', 'refs/heads/main']), remoteHead)
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('unrelated histories are reported separately and replacement preserves local commits in a backup ref', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-git-unrelated-'))
+  try {
+    const source = join(base, 'source')
+    const local = join(base, 'local')
+    const bare = join(base, 'remote.git')
+    const localOnlyRemote = join(base, 'local-only.git')
+    await mkdir(source, { recursive: true })
+    await mkdir(local, { recursive: true })
+    execFileSync('git', ['init', '--bare', bare], { stdio: 'ignore' })
+    execFileSync('git', ['init', '--bare', localOnlyRemote], { stdio: 'ignore' })
+    const remoteUrl = pathToFileURL(bare).href
+    const config = { repoPath: local, remoteUrl, branch: 'main' }
+
+    await writeFile(join(source, 'manifest.json'), '{"snapshot":"remote-root"}\n', 'utf8')
+    await pushSnapshotToGit({ repoPath: source, remoteUrl, branch: 'main' })
+    const remoteHead = git(bare, ['rev-parse', 'refs/heads/main'])
+
+    const localSeedUrl = pathToFileURL(localOnlyRemote).href
+    await writeFile(join(local, 'manifest.json'), '{"snapshot":"local-first"}\n', 'utf8')
+    await pushSnapshotToGit({ repoPath: local, remoteUrl: localSeedUrl, branch: 'main' })
+    await writeFile(join(local, 'manifest.json'), '{"snapshot":"local-second"}\n', 'utf8')
+    await pushSnapshotToGit({ repoPath: local, remoteUrl: localSeedUrl, branch: 'main' })
+    const oldLocalHead = git(local, ['rev-parse', 'HEAD'])
+
+    await assert.rejects(pullSnapshotFromGit(config), (error: unknown) => {
+      assert.ok(error instanceof GitPullBlockedError)
+      assert.equal(error.relation, 'unrelated')
+      assert.equal(error.localCommit, oldLocalHead)
+      assert.equal(error.remoteCommit, remoteHead)
+      assert.equal(error.localOnly, 2)
+      assert.equal(error.remoteOnly, 1)
+      return true
+    })
+    assert.equal(git(local, ['rev-parse', 'HEAD']), oldLocalHead)
+    assert.equal(JSON.parse(await readFile(join(local, 'manifest.json'), 'utf8')).snapshot, 'local-second')
+    const status = await getGitSyncStatus(config)
+    assert.equal(status.relation, 'unrelated')
+    assert.equal(status.ahead, 2)
+    assert.equal(status.behind, 1)
+
+    const replaced = await replaceLocalSnapshotFromGit(config)
+    assert.equal(replaced.changed, true)
+    assert.ok(replaced.backupRef?.startsWith('refs/dsh-config-sync/backup/'))
+    assert.equal(git(local, ['rev-parse', 'HEAD']), remoteHead)
+    assert.equal(git(local, ['rev-parse', replaced.backupRef!]), oldLocalHead)
+    assert.equal(git(local, ['show', `${replaced.backupRef}:manifest.json`]), '{"snapshot":"local-second"}')
+    assert.equal(JSON.parse(await readFile(join(local, 'manifest.json'), 'utf8')).snapshot, 'remote-root')
+    assert.equal(git(bare, ['rev-parse', 'refs/heads/main']), remoteHead)
+    const after = await getGitSyncStatus(config)
+    assert.equal(after.relation, 'up-to-date')
+    assert.equal(after.ahead, 0)
+    assert.equal(after.behind, 0)
   } finally {
     await rm(base, { recursive: true, force: true })
   }

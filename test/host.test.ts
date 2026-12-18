@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { apply, ConfigSyncService, createConfigSyncRoutes } from '../dist/index.js'
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -85,6 +86,7 @@ test('apply registers all authenticated config-sync routes through webServer', (
     '/dsh-config-sync/git/pull-merge',
     '/dsh-config-sync/git/pull-push',
     '/dsh-config-sync/git/push',
+    '/dsh-config-sync/git/replace-local',
     '/dsh-config-sync/git/status',
     '/dsh-config-sync/journals',
     '/dsh-config-sync/plan',
@@ -120,7 +122,7 @@ test('status route requires an owner peer', async () => {
     const body = JSON.parse(accepted.body)
     assert.equal(body.ok, true)
     assert.equal(body.stateDir, configState.stateDir)
-    assert.equal(body.engineVersion, '1.0.1')
+    assert.equal(body.engineVersion, '1.0.2')
   } finally {
     await rm(base, { recursive: true, force: true })
   }
@@ -597,4 +599,70 @@ test('package manifest declares the current DSH contract and packaged resources'
 
   const icon = await readFile(join(packageRoot, 'icon.svg'), 'utf8')
   assert.match(icon, /^<svg\b/)
+})
+
+test('git pull route returns structured history details and the replace route updates only the local snapshot', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'dsh-config-sync-host-git-'))
+  try {
+    const bare = join(base, 'remote.git')
+    const localOnlyRemote = join(base, 'local-only.git')
+    const source = join(base, 'source')
+    const local = join(base, 'local')
+    await mkdir(source, { recursive: true })
+    await mkdir(local, { recursive: true })
+    execFileSync('git', ['init', '--bare', bare], { stdio: 'ignore' })
+    execFileSync('git', ['init', '--bare', localOnlyRemote], { stdio: 'ignore' })
+
+    const seed = async (repoPath: string, remoteUrl: string, snapshot: string): Promise<void> => {
+      execFileSync('git', ['init', '-b', 'main', repoPath], { stdio: 'ignore' })
+      await writeFile(join(repoPath, 'manifest.json'), `${JSON.stringify({ snapshot })}\n`, 'utf8')
+      execFileSync('git', ['-C', repoPath, 'add', 'manifest.json'], { stdio: 'ignore' })
+      execFileSync('git', ['-C', repoPath, '-c', 'user.name=test', '-c', 'user.email=test@localhost', 'commit', '-m', snapshot], { stdio: 'ignore' })
+      execFileSync('git', ['-C', repoPath, 'remote', 'add', 'origin', remoteUrl], { stdio: 'ignore' })
+      execFileSync('git', ['-C', repoPath, 'push', '-u', 'origin', 'main'], { stdio: 'ignore' })
+    }
+
+    const remoteUrl = pathToFileURL(bare).href
+    await seed(source, remoteUrl, 'remote-root')
+    await seed(local, pathToFileURL(localOnlyRemote).href, 'local-root')
+    const oldLocalHead = execFileSync('git', ['-C', local, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+    const remoteHead = execFileSync('git', ['-C', bare, 'rev-parse', 'refs/heads/main'], { encoding: 'utf8' }).trim()
+    const configState: any = {
+      dshHome: join(base, 'dsh'), profileName: 'desktop', stateDir: join(base, 'state'),
+      repoPath: local, remoteUrl, branch: 'main',
+    }
+    const service = new ConfigSyncService(() => configState)
+    const routes = createConfigSyncRoutes({} as any, service, configState)
+    const pullRoute = routes.find((route) => route.path === '/dsh-config-sync/git/pull')
+    const replaceRoute = routes.find((route) => route.path === '/dsh-config-sync/git/replace-local')
+    assert.ok(pullRoute)
+    assert.ok(replaceRoute)
+
+    const blocked = fakeRes()
+    await pullRoute!.handler(fakeReq('POST', {}), blocked, ownerPeer)
+    assert.equal(blocked.statusCode, 409)
+    const blockedBody = JSON.parse(blocked.body)
+    assert.equal(blockedBody.ok, false)
+    assert.equal(blockedBody.code, 'GIT_PULL_BLOCKED')
+    assert.match(blockedBody.error, /没有共同历史/)
+    assert.equal(blockedBody.details.relation, 'unrelated')
+    assert.equal(blockedBody.details.localCommit, oldLocalHead.slice(0, 12))
+    assert.equal(blockedBody.details.remoteCommit, remoteHead.slice(0, 12))
+    assert.equal(blockedBody.details.localOnly, 1)
+    assert.equal(blockedBody.details.remoteOnly, 1)
+    assert.equal(execFileSync('git', ['-C', local, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), oldLocalHead)
+
+    const replaced = fakeRes()
+    await replaceRoute!.handler(fakeReq('POST', {}), replaced, ownerPeer)
+    assert.equal(replaced.statusCode, 200)
+    const replacedBody = JSON.parse(replaced.body)
+    assert.equal(replacedBody.ok, true)
+    assert.equal(replacedBody.changed, true)
+    assert.match(replacedBody.backupRef, /^refs\/dsh-config-sync\/backup\//)
+    assert.equal(JSON.parse(await readFile(join(local, 'manifest.json'), 'utf8')).snapshot, 'remote-root')
+    assert.equal(execFileSync('git', ['-C', local, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), remoteHead)
+    assert.equal(execFileSync('git', ['-C', local, 'rev-parse', replacedBody.backupRef], { encoding: 'utf8' }).trim(), oldLocalHead)
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
 })

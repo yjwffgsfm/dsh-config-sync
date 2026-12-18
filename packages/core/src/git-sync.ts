@@ -9,19 +9,46 @@ const GIT_TIMEOUT_MS = 15 * 60_000
 const INVISIBLE_PATH_CHARS = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g
 
 export interface GitSyncConfig { readonly repoPath: string; readonly remoteUrl: string; readonly branch?: string; readonly sshKeyPath?: string }
+export type GitHistoryRelation = 'up-to-date' | 'ahead' | 'behind' | 'diverged' | 'unrelated' | 'unavailable'
 export interface GitSyncStatus {
   readonly ok: true; readonly repoPath: string; readonly hasGit: boolean; readonly remoteUrl: string; readonly branch: string
   readonly currentBranch: string | null; readonly dirty: boolean; readonly ahead: number; readonly behind: number; readonly lastCommit: string | null
+  readonly relation: GitHistoryRelation
 }
 export interface GitSyncResult {
   readonly ok: true; readonly action: 'push' | 'pull' | 'pull-push' | 'force-push'
-  readonly remoteUrl: string; readonly branch: string; readonly changed: boolean; readonly output: string
+  readonly remoteUrl: string; readonly branch: string; readonly changed: boolean; readonly output: string; readonly backupRef?: string
 }
 export class GitConflictError extends Error {
   constructor(message = 'remote contains commits not present locally') { super(message); this.name = 'GitConflictError' }
 }
+export class GitPullBlockedError extends Error {
+  readonly relation: 'diverged' | 'unrelated'
+  readonly localCommit: string
+  readonly remoteCommit: string
+  readonly localOnly: number
+  readonly remoteOnly: number
+  constructor(
+    relation: 'diverged' | 'unrelated',
+    localCommit: string, remoteCommit: string,
+    localOnly: number, remoteOnly: number,
+  ) {
+    super(`Pull cannot fast-forward: local and remote snapshot histories are ${relation}`)
+    this.name = 'GitPullBlockedError'
+    this.relation = relation
+    this.localCommit = localCommit
+    this.remoteCommit = remoteCommit
+    this.localOnly = localOnly
+    this.remoteOnly = remoteOnly
+  }
+}
 interface GitCommandResult { readonly exitCode: number; readonly stdout: string; readonly stderr: string }
 interface PreparedRepository { readonly repoPath: string; readonly remoteUrl: string; readonly branch: string; readonly envKey: string }
+interface GitHistoryInspection {
+  readonly relation: GitHistoryRelation
+  readonly localCommit?: string; readonly remoteCommit?: string
+  readonly localOnly: number; readonly remoteOnly: number
+}
 
 export function validateGitBranch(branch: string): string {
   const segments = branch.split('/')
@@ -144,12 +171,36 @@ async function hasLocalCommit(repoPath: string, envKey?: string): Promise<boolea
   return (await runGit(repoPath, ['rev-parse', '--verify', 'HEAD'], envKey)).exitCode === 0
 }
 
+async function inspectGitHistory(repoPath: string, remoteRef: string, envKey: string): Promise<GitHistoryInspection> {
+  const local = await runGit(repoPath, ['rev-parse', '--verify', 'HEAD'], envKey)
+  const remote = await runGit(repoPath, ['rev-parse', '--verify', remoteRef], envKey)
+  const localCommit = local.stdout.trim()
+  const remoteCommit = remote.stdout.trim()
+  if (local.exitCode !== 0 || remote.exitCode !== 0 || localCommit.length === 0 || remoteCommit.length === 0) {
+    return { relation: 'unavailable', localOnly: 0, remoteOnly: 0 }
+  }
+  const counts = await runGit(repoPath, ['rev-list', '--left-right', '--count', `HEAD...${remoteRef}`], envKey)
+  const match = /^(\d+)\s+(\d+)$/.exec(counts.stdout.trim())
+  if (counts.exitCode !== 0 || match === null) return { relation: 'unavailable', localCommit, remoteCommit, localOnly: 0, remoteOnly: 0 }
+  const localOnly = Number(match[1])
+  const remoteOnly = Number(match[2])
+  let relation: GitHistoryRelation
+  if (localOnly === 0 && remoteOnly === 0) relation = 'up-to-date'
+  else if (remoteOnly === 0) relation = 'ahead'
+  else if (localOnly === 0) relation = 'behind'
+  else {
+    const base = await runGit(repoPath, ['merge-base', 'HEAD', remoteRef], envKey)
+    relation = base.exitCode === 0 && base.stdout.trim().length > 0 ? 'diverged' : base.exitCode === 1 ? 'unrelated' : 'unavailable'
+  }
+  return { relation, localCommit, remoteCommit, localOnly, remoteOnly }
+}
+
 export async function getGitSyncStatus(config: GitSyncConfig): Promise<GitSyncStatus> {
   const repoPath = config.repoPath.trim()
   const branch = validateGitBranch(config.branch?.trim() || 'main')
   const empty: GitSyncStatus = {
     ok: true, repoPath, hasGit: false, remoteUrl: config.remoteUrl.trim(), branch,
-    currentBranch: null, dirty: false, ahead: 0, behind: 0, lastCommit: null,
+    currentBranch: null, dirty: false, ahead: 0, behind: 0, lastCommit: null, relation: 'unavailable',
   }
   if (repoPath.length === 0) return empty
   const absolute = resolve(repoPath)
@@ -163,7 +214,6 @@ export async function getGitSyncStatus(config: GitSyncConfig): Promise<GitSyncSt
   let dirty = false
   let ahead = 0
   let behind = 0
-  let hasAheadBehind = false
   for (const line of status.stdout.split(/\r?\n/)) {
     if (line.length === 0) continue
     if (line.startsWith('# branch.head ')) {
@@ -171,21 +221,18 @@ export async function getGitSyncStatus(config: GitSyncConfig): Promise<GitSyncSt
       currentBranch = value === '(detached)' ? null : value
     } else if (line.startsWith('# branch.ab ')) {
       const match = /\+(\d+)\s+-(\d+)/.exec(line)
-      if (match !== null) { ahead = Number(match[1]); behind = Number(match[2]); hasAheadBehind = true }
+      if (match !== null) { ahead = Number(match[1]); behind = Number(match[2]) }
     } else if (!line.startsWith('# ')) dirty = true
   }
-  if (!hasAheadBehind && await hasLocalCommit(absolute)) {
-    const counts = await runGit(absolute, ['rev-list', '--left-right', '--count', `HEAD...refs/remotes/origin/${branch}`])
-    if (counts.exitCode === 0) {
-      const [a, b] = counts.stdout.trim().split(/\s+/).map(Number)
-      ahead = Number.isFinite(a) ? a ?? 0 : 0
-      behind = Number.isFinite(b) ? b ?? 0 : 0
-    }
+  const history = await inspectGitHistory(absolute, `refs/remotes/origin/${branch}`, '')
+  if (history.relation !== 'unavailable') {
+    ahead = history.localOnly
+    behind = history.remoteOnly
   }
   return {
     ok: true, repoPath, hasGit: true,
     remoteUrl: origin.exitCode === 0 ? origin.stdout.trim() : config.remoteUrl.trim(),
-    branch, currentBranch, dirty, ahead, behind, lastCommit: last.stdout.trim() || null,
+    branch, currentBranch, dirty, ahead, behind, lastCommit: last.stdout.trim() || null, relation: history.relation,
   }
 }
 
@@ -280,23 +327,74 @@ export async function forcePushSnapshot(config: GitSyncConfig): Promise<GitSyncR
   return { ok: true, action: 'force-push', remoteUrl: repo.remoteUrl, branch: repo.branch, changed, output }
 }
 
-export async function pullSnapshotFromGit(config: GitSyncConfig): Promise<GitSyncResult> {
-  const repo = await ensureRepository(config)
+async function ensureCleanForPull(repo: PreparedRepository): Promise<void> {
   const status = await runGit(repo.repoPath, ['status', '--porcelain'], repo.envKey)
   if (status.exitCode === 0 && status.stdout.trim().length > 0) {
     throw new Error('Local snapshot repository has uncommitted changes; push or clean it before pulling')
   }
+}
+
+async function fetchRemoteSnapshot(repo: PreparedRepository): Promise<{ remoteRef: string; fetchOutput: string }> {
   const fetchOutput = await checkedGit(repo.repoPath, ['fetch', 'origin', repo.branch], 'git fetch', repo.envKey)
   const remoteRef = `refs/remotes/origin/${repo.branch}`
   if ((await runGit(repo.repoPath, ['rev-parse', '--verify', remoteRef], repo.envKey)).exitCode !== 0) {
     throw new Error(`Remote branch does not exist: ${repo.branch}`)
   }
-  const mergeOutput = await hasLocalCommit(repo.repoPath, repo.envKey)
-    ? await checkedGit(repo.repoPath, ['merge', '--ff-only', remoteRef], 'git merge --ff-only', repo.envKey)
-    : await checkedGit(repo.repoPath, ['checkout', '-B', repo.branch, remoteRef], 'git checkout', repo.envKey)
+  return { remoteRef, fetchOutput }
+}
+
+export async function pullSnapshotFromGit(config: GitSyncConfig): Promise<GitSyncResult> {
+  const repo = await ensureRepository(config)
+  await ensureCleanForPull(repo)
+  const { remoteRef, fetchOutput } = await fetchRemoteSnapshot(repo)
+  let mergeOutput: string
+  if (await hasLocalCommit(repo.repoPath, repo.envKey)) {
+    const history = await inspectGitHistory(repo.repoPath, remoteRef, repo.envKey)
+    if ((history.relation === 'diverged' || history.relation === 'unrelated')
+      && history.localCommit !== undefined && history.remoteCommit !== undefined) {
+      throw new GitPullBlockedError(history.relation, history.localCommit, history.remoteCommit, history.localOnly, history.remoteOnly)
+    }
+    mergeOutput = await checkedGit(repo.repoPath, ['merge', '--ff-only', remoteRef], 'git merge --ff-only', repo.envKey)
+  } else {
+    mergeOutput = await checkedGit(repo.repoPath, ['checkout', '-B', repo.branch, remoteRef], 'git checkout', repo.envKey)
+  }
   await checkedGit(repo.repoPath, ['checkout-index', '-a', '-f'], 'git checkout-index', repo.envKey)
+  const changed = mergeOutput.trim().length > 0 && !/Already up[- ]to[- ]date/i.test(mergeOutput)
   return {
     ok: true, action: 'pull', remoteUrl: repo.remoteUrl, branch: repo.branch,
-    changed: mergeOutput.trim().length > 0, output: `${fetchOutput}\n${mergeOutput}`.trim(),
+    changed, output: `${fetchOutput}\n${mergeOutput}`.trim(),
+  }
+}
+
+export async function replaceLocalSnapshotFromGit(config: GitSyncConfig): Promise<GitSyncResult> {
+  const repo = await ensureRepository(config)
+  await ensureCleanForPull(repo)
+  const { remoteRef, fetchOutput } = await fetchRemoteSnapshot(repo)
+  if (!await hasLocalCommit(repo.repoPath, repo.envKey)) {
+    const checkoutOutput = await checkedGit(repo.repoPath, ['checkout', '-B', repo.branch, remoteRef], 'git checkout', repo.envKey)
+    await checkedGit(repo.repoPath, ['checkout-index', '-a', '-f'], 'git checkout-index', repo.envKey)
+    return {
+      ok: true, action: 'pull', remoteUrl: repo.remoteUrl, branch: repo.branch, changed: true,
+      output: `${fetchOutput}\n${checkoutOutput}`.trim(),
+    }
+  }
+  const history = await inspectGitHistory(repo.repoPath, remoteRef, repo.envKey)
+  if (history.localCommit === undefined || history.remoteCommit === undefined || history.relation === 'unavailable') {
+    throw new Error('Unable to compare local and remote snapshot histories')
+  }
+  if (history.relation === 'up-to-date') {
+    return {
+      ok: true, action: 'pull', remoteUrl: repo.remoteUrl, branch: repo.branch, changed: false,
+      output: `${fetchOutput}\nAlready up to date.`.trim(),
+    }
+  }
+  const stamp = new Date().toISOString().replace(/[-:.]/g, '')
+  const backupRef = `refs/dsh-config-sync/backup/${stamp}-${history.localCommit.slice(0, 12)}`
+  await checkedGit(repo.repoPath, ['update-ref', backupRef, history.localCommit], 'git update-ref', repo.envKey)
+  const resetOutput = await checkedGit(repo.repoPath, ['reset', '--hard', remoteRef], 'git reset --hard', repo.envKey)
+  await checkedGit(repo.repoPath, ['checkout-index', '-a', '-f'], 'git checkout-index', repo.envKey)
+  return {
+    ok: true, action: 'pull', remoteUrl: repo.remoteUrl, branch: repo.branch, changed: true, backupRef,
+    output: `${fetchOutput}\n${resetOutput}`.trim(),
   }
 }

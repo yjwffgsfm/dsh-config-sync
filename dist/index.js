@@ -7367,7 +7367,7 @@ import { readFile as readFile7, readdir as readdir4 } from "node:fs/promises";
 import { join as join10 } from "node:path";
 
 // packages/core/src/version.ts
-var ENGINE_VERSION = "1.0.1";
+var ENGINE_VERSION = "1.0.2";
 var MANIFEST_SCHEMA_VERSION = 1;
 
 // packages/core/src/policy.ts
@@ -9523,6 +9523,22 @@ var GitConflictError = class extends Error {
     this.name = "GitConflictError";
   }
 };
+var GitPullBlockedError = class extends Error {
+  relation;
+  localCommit;
+  remoteCommit;
+  localOnly;
+  remoteOnly;
+  constructor(relation, localCommit, remoteCommit, localOnly, remoteOnly) {
+    super(`Pull cannot fast-forward: local and remote snapshot histories are ${relation}`);
+    this.name = "GitPullBlockedError";
+    this.relation = relation;
+    this.localCommit = localCommit;
+    this.remoteCommit = remoteCommit;
+    this.localOnly = localOnly;
+    this.remoteOnly = remoteOnly;
+  }
+};
 function validateGitBranch(branch) {
   const segments = branch.split("/");
   if (branch.length === 0 || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(branch) || branch.includes("..") || branch.includes("//") || branch.endsWith("/") || segments.some((s) => s.length === 0 || s.startsWith(".") || s.endsWith(".lock") || s.endsWith("."))) throw new Error(`Invalid branch name: ${branch}`);
@@ -9648,6 +9664,29 @@ async function ensureRepository(config) {
 async function hasLocalCommit(repoPath, envKey) {
   return (await runGit(repoPath, ["rev-parse", "--verify", "HEAD"], envKey)).exitCode === 0;
 }
+async function inspectGitHistory(repoPath, remoteRef, envKey) {
+  const local = await runGit(repoPath, ["rev-parse", "--verify", "HEAD"], envKey);
+  const remote = await runGit(repoPath, ["rev-parse", "--verify", remoteRef], envKey);
+  const localCommit = local.stdout.trim();
+  const remoteCommit = remote.stdout.trim();
+  if (local.exitCode !== 0 || remote.exitCode !== 0 || localCommit.length === 0 || remoteCommit.length === 0) {
+    return { relation: "unavailable", localOnly: 0, remoteOnly: 0 };
+  }
+  const counts = await runGit(repoPath, ["rev-list", "--left-right", "--count", `HEAD...${remoteRef}`], envKey);
+  const match = /^(\d+)\s+(\d+)$/.exec(counts.stdout.trim());
+  if (counts.exitCode !== 0 || match === null) return { relation: "unavailable", localCommit, remoteCommit, localOnly: 0, remoteOnly: 0 };
+  const localOnly = Number(match[1]);
+  const remoteOnly = Number(match[2]);
+  let relation;
+  if (localOnly === 0 && remoteOnly === 0) relation = "up-to-date";
+  else if (remoteOnly === 0) relation = "ahead";
+  else if (localOnly === 0) relation = "behind";
+  else {
+    const base = await runGit(repoPath, ["merge-base", "HEAD", remoteRef], envKey);
+    relation = base.exitCode === 0 && base.stdout.trim().length > 0 ? "diverged" : base.exitCode === 1 ? "unrelated" : "unavailable";
+  }
+  return { relation, localCommit, remoteCommit, localOnly, remoteOnly };
+}
 async function getGitSyncStatus(config) {
   const repoPath = config.repoPath.trim();
   const branch = validateGitBranch(config.branch?.trim() || "main");
@@ -9661,7 +9700,8 @@ async function getGitSyncStatus(config) {
     dirty: false,
     ahead: 0,
     behind: 0,
-    lastCommit: null
+    lastCommit: null,
+    relation: "unavailable"
   };
   if (repoPath.length === 0) return empty;
   const absolute = resolve6(repoPath);
@@ -9675,7 +9715,6 @@ async function getGitSyncStatus(config) {
   let dirty = false;
   let ahead = 0;
   let behind = 0;
-  let hasAheadBehind = false;
   for (const line of status.stdout.split(/\r?\n/)) {
     if (line.length === 0) continue;
     if (line.startsWith("# branch.head ")) {
@@ -9686,17 +9725,13 @@ async function getGitSyncStatus(config) {
       if (match !== null) {
         ahead = Number(match[1]);
         behind = Number(match[2]);
-        hasAheadBehind = true;
       }
     } else if (!line.startsWith("# ")) dirty = true;
   }
-  if (!hasAheadBehind && await hasLocalCommit(absolute)) {
-    const counts = await runGit(absolute, ["rev-list", "--left-right", "--count", `HEAD...refs/remotes/origin/${branch}`]);
-    if (counts.exitCode === 0) {
-      const [a, b] = counts.stdout.trim().split(/\s+/).map(Number);
-      ahead = Number.isFinite(a) ? a ?? 0 : 0;
-      behind = Number.isFinite(b) ? b ?? 0 : 0;
-    }
+  const history = await inspectGitHistory(absolute, `refs/remotes/origin/${branch}`, "");
+  if (history.relation !== "unavailable") {
+    ahead = history.localOnly;
+    behind = history.remoteOnly;
   }
   return {
     ok: true,
@@ -9708,7 +9743,8 @@ async function getGitSyncStatus(config) {
     dirty,
     ahead,
     behind,
-    lastCommit: last.stdout.trim() || null
+    lastCommit: last.stdout.trim() || null,
+    relation: history.relation
   };
 }
 async function appendByteExactRule(filePath) {
@@ -9814,27 +9850,92 @@ async function forcePushSnapshot(config) {
   const output = await pushBranch(repo.repoPath, repo.branch, repo.envKey, true);
   return { ok: true, action: "force-push", remoteUrl: repo.remoteUrl, branch: repo.branch, changed, output };
 }
-async function pullSnapshotFromGit(config) {
-  const repo = await ensureRepository(config);
+async function ensureCleanForPull(repo) {
   const status = await runGit(repo.repoPath, ["status", "--porcelain"], repo.envKey);
   if (status.exitCode === 0 && status.stdout.trim().length > 0) {
     throw new Error("Local snapshot repository has uncommitted changes; push or clean it before pulling");
   }
+}
+async function fetchRemoteSnapshot(repo) {
   const fetchOutput = await checkedGit(repo.repoPath, ["fetch", "origin", repo.branch], "git fetch", repo.envKey);
   const remoteRef = `refs/remotes/origin/${repo.branch}`;
   if ((await runGit(repo.repoPath, ["rev-parse", "--verify", remoteRef], repo.envKey)).exitCode !== 0) {
     throw new Error(`Remote branch does not exist: ${repo.branch}`);
   }
-  const mergeOutput = await hasLocalCommit(repo.repoPath, repo.envKey) ? await checkedGit(repo.repoPath, ["merge", "--ff-only", remoteRef], "git merge --ff-only", repo.envKey) : await checkedGit(repo.repoPath, ["checkout", "-B", repo.branch, remoteRef], "git checkout", repo.envKey);
+  return { remoteRef, fetchOutput };
+}
+async function pullSnapshotFromGit(config) {
+  const repo = await ensureRepository(config);
+  await ensureCleanForPull(repo);
+  const { remoteRef, fetchOutput } = await fetchRemoteSnapshot(repo);
+  let mergeOutput;
+  if (await hasLocalCommit(repo.repoPath, repo.envKey)) {
+    const history = await inspectGitHistory(repo.repoPath, remoteRef, repo.envKey);
+    if ((history.relation === "diverged" || history.relation === "unrelated") && history.localCommit !== void 0 && history.remoteCommit !== void 0) {
+      throw new GitPullBlockedError(history.relation, history.localCommit, history.remoteCommit, history.localOnly, history.remoteOnly);
+    }
+    mergeOutput = await checkedGit(repo.repoPath, ["merge", "--ff-only", remoteRef], "git merge --ff-only", repo.envKey);
+  } else {
+    mergeOutput = await checkedGit(repo.repoPath, ["checkout", "-B", repo.branch, remoteRef], "git checkout", repo.envKey);
+  }
+  await checkedGit(repo.repoPath, ["checkout-index", "-a", "-f"], "git checkout-index", repo.envKey);
+  const changed = mergeOutput.trim().length > 0 && !/Already up[- ]to[- ]date/i.test(mergeOutput);
+  return {
+    ok: true,
+    action: "pull",
+    remoteUrl: repo.remoteUrl,
+    branch: repo.branch,
+    changed,
+    output: `${fetchOutput}
+${mergeOutput}`.trim()
+  };
+}
+async function replaceLocalSnapshotFromGit(config) {
+  const repo = await ensureRepository(config);
+  await ensureCleanForPull(repo);
+  const { remoteRef, fetchOutput } = await fetchRemoteSnapshot(repo);
+  if (!await hasLocalCommit(repo.repoPath, repo.envKey)) {
+    const checkoutOutput = await checkedGit(repo.repoPath, ["checkout", "-B", repo.branch, remoteRef], "git checkout", repo.envKey);
+    await checkedGit(repo.repoPath, ["checkout-index", "-a", "-f"], "git checkout-index", repo.envKey);
+    return {
+      ok: true,
+      action: "pull",
+      remoteUrl: repo.remoteUrl,
+      branch: repo.branch,
+      changed: true,
+      output: `${fetchOutput}
+${checkoutOutput}`.trim()
+    };
+  }
+  const history = await inspectGitHistory(repo.repoPath, remoteRef, repo.envKey);
+  if (history.localCommit === void 0 || history.remoteCommit === void 0 || history.relation === "unavailable") {
+    throw new Error("Unable to compare local and remote snapshot histories");
+  }
+  if (history.relation === "up-to-date") {
+    return {
+      ok: true,
+      action: "pull",
+      remoteUrl: repo.remoteUrl,
+      branch: repo.branch,
+      changed: false,
+      output: `${fetchOutput}
+Already up to date.`.trim()
+    };
+  }
+  const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[-:.]/g, "");
+  const backupRef = `refs/dsh-config-sync/backup/${stamp}-${history.localCommit.slice(0, 12)}`;
+  await checkedGit(repo.repoPath, ["update-ref", backupRef, history.localCommit], "git update-ref", repo.envKey);
+  const resetOutput = await checkedGit(repo.repoPath, ["reset", "--hard", remoteRef], "git reset --hard", repo.envKey);
   await checkedGit(repo.repoPath, ["checkout-index", "-a", "-f"], "git checkout-index", repo.envKey);
   return {
     ok: true,
     action: "pull",
     remoteUrl: repo.remoteUrl,
     branch: repo.branch,
-    changed: mergeOutput.trim().length > 0,
+    changed: true,
+    backupRef,
     output: `${fetchOutput}
-${mergeOutput}`.trim()
+${resetOutput}`.trim()
   };
 }
 
@@ -9921,6 +10022,9 @@ function normalizeProfileName(value) {
 var failureMessage3 = (error) => error instanceof Error ? error.message : String(error);
 function friendlyGitError(error, action) {
   const message = failureMessage3(error);
+  if (error instanceof GitPullBlockedError) {
+    return error.relation === "unrelated" ? "\u672C\u5730\u5FEB\u7167\u4E0E\u8FDC\u7AEF\u6CA1\u6709\u5171\u540C\u5386\u53F2\uFF0C\u65E0\u6CD5\u5FEB\u8FDB\u3002\u672A\u6539\u52A8\u672C\u5730\u4ED3\u5E93\uFF1B\u53EF\u9009\u62E9\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730\u3002" : "\u672C\u5730\u5FEB\u7167\u4E0E\u8FDC\u7AEF\u5386\u53F2\u5DF2\u5206\u53C9\uFF0C\u65E0\u6CD5\u5FEB\u8FDB\u3002\u672A\u6539\u52A8\u672C\u5730\u4ED3\u5E93\uFF1B\u53EF\u9009\u62E9\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730\u3002";
+  }
   if (error instanceof GitConflictError || /(non-fast-forward|fetch first|\[rejected\]|Updates were rejected|stale info)/i.test(message)) {
     return "\u8FDC\u7AEF\u4ED3\u5E93\u6709\u65B0\u7684\u63D0\u4EA4\uFF0C\u548C\u672C\u5730\u5FEB\u7167\u5386\u53F2\u51B2\u7A81\u3002\u8BF7\u4F7F\u7528\u300C\u5148\u62C9\u53D6\u518D\u63A8\u9001\u300D\u6216\u300C\u5F3A\u5236\u63A8\u9001\u300D\u3002";
   }
@@ -9931,6 +10035,7 @@ function friendlyGitError(error, action) {
     [/Could not read from remote repository/i, "\u8FDE\u63A5 GitHub \u4ED3\u5E93\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u5730\u5740\u3001\u7F51\u7EDC\u548C\u8BBF\u95EE\u6743\u9650\u3002"],
     [/Local snapshot repository has uncommitted changes/i, "\u672C\u5730\u5FEB\u7167\u4ED3\u5E93\u6709\u672A\u63D0\u4EA4\u7684\u6539\u52A8\uFF0C\u8BF7\u5148\u63A8\u9001\u6216\u6E05\u7406\u3002"],
     [/Remote branch does not exist/i, "\u8FDC\u7AEF\u5206\u652F\u4E0D\u5B58\u5728\uFF0C\u8BF7\u68C0\u67E5\u5206\u652F\u548C GitHub \u4ED3\u5E93\u3002"],
+    [/(Not possible to fast-forward|divergent branches|have diverged)/i, "\u8FDC\u7AEF\u548C\u672C\u5730\u5FEB\u7167\u5386\u53F2\u5DF2\u5206\u53C9\uFF0C\u65E0\u6CD5\u5FEB\u8FDB\u3002\u672A\u6539\u52A8\u672C\u5730\u4ED3\u5E93\uFF1B\u8BF7\u4F7F\u7528\u300C\u7528\u8FDC\u7AEF\u5FEB\u7167\u66FF\u6362\u672C\u5730\u300D\u3002"],
     [/Current branch is .* but configured branch/i, "\u672C\u5730\u5F53\u524D\u5206\u652F\u548C\u8BBE\u7F6E\u91CC\u7684\u5206\u652F\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u68C0\u67E5\u5206\u652F\u8BBE\u7F6E\u3002"],
     [/inside another Git repository/i, "\u5FEB\u7167\u4ED3\u5E93\u76EE\u5F55\u4F4D\u4E8E\u53E6\u4E00\u4E2A Git \u4ED3\u5E93\u5185\u90E8\uFF0C\u8BF7\u6539\u9009\u72EC\u7ACB\u76EE\u5F55\u3002"],
     [/embedded credentials/i, "Git \u5730\u5740\u4E2D\u4E0D\u8981\u5185\u5D4C\u8D26\u53F7\u6216\u5BC6\u7801\uFF0C\u8BF7\u6539\u7528\u51ED\u636E\u7BA1\u7406\u5668\u6216 SSH\u3002"],
@@ -10034,6 +10139,15 @@ var ConfigSyncService = class {
       try {
         return await task();
       } catch (error) {
+        if (error instanceof GitPullBlockedError) {
+          throw new HttpError(409, friendlyGitError(error, action), "GIT_PULL_BLOCKED", {
+            relation: error.relation,
+            localCommit: error.localCommit.slice(0, 12),
+            remoteCommit: error.remoteCommit.slice(0, 12),
+            localOnly: error.localOnly,
+            remoteOnly: error.remoteOnly
+          });
+        }
         const code = action === "push" && error instanceof GitConflictError ? "GIT_CONFLICT" : void 0;
         throw new HttpError(409, friendlyGitError(error, action), code);
       }
@@ -10225,6 +10339,10 @@ var ConfigSyncService = class {
     const config = this.resolve();
     return this.gitOperation(config, "git-pull", "pull", () => pullSnapshotFromGit(this.gitConfig(config)));
   }
+  async gitReplaceLocal() {
+    const config = this.resolve();
+    return this.gitOperation(config, "git-replace-local", "pull", () => replaceLocalSnapshotFromGit(this.gitConfig(config)));
+  }
   async gitPullThenPush() {
     const config = this.resolve();
     return this.gitOperation(config, "git-pull-push", "pull-push", () => pullThenPushSnapshot(this.gitConfig(config)));
@@ -10261,10 +10379,11 @@ function sendJson(res, status, body) {
   res.end(text);
 }
 var HttpError = class extends Error {
-  constructor(status, message, code) {
+  constructor(status, message, code, details) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
     this.name = "HttpError";
   }
 };
@@ -10333,7 +10452,8 @@ function guardedHandler(handler) {
       sendJson(res, error instanceof HttpError ? error.status : 500, {
         ok: false,
         error: failureMessage3(error),
-        ...error instanceof HttpError && error.code !== void 0 ? { code: error.code } : {}
+        ...error instanceof HttpError && error.code !== void 0 ? { code: error.code } : {},
+        ...error instanceof HttpError && error.details !== void 0 ? { details: error.details } : {}
       });
     }
   };
@@ -10406,6 +10526,7 @@ function createConfigSyncRoutes(ctx, service, configState) {
     get("/dsh-config-sync/git/status", () => service.gitStatus()),
     post("/dsh-config-sync/git/push", () => service.gitPush()),
     post("/dsh-config-sync/git/pull", () => service.gitPull()),
+    post("/dsh-config-sync/git/replace-local", () => service.gitReplaceLocal()),
     post("/dsh-config-sync/git/pull-push", () => service.gitPullThenPush()),
     post("/dsh-config-sync/git/pull-merge", () => service.gitPullMerge()),
     post("/dsh-config-sync/git/force-push", () => service.gitForcePush()),
